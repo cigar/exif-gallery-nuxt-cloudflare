@@ -1,0 +1,47 @@
+name: Encrypted public gallery backfill
+on:
+  push:
+    branches: [codex/isolated-webp-run]
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          python3 scripts/prepare-gallery-derivatives.py --all-public --output "$RUNNER_TEMP/data"
+          echo '-----BEGIN CERTIFICATE-----
+          MIID9jCCAl6gAwIBAgIUOaWk/6RbAFX5zu3DK9/iGjxw49cwDQYJKoZIhvcNAQEL
+          BQAwGzEZMBcGA1UEAwwQZ2FsbGVyeS1iYWNrZmlsbDAeFw0yNjEyMTYxMzI0MDJa
+          Fw0yNjEyMTgxMzI0MDJaMBsxGTAXBgNVBAMMEGdhbGxlcnktYmFja2ZpbGwwggGi
+          MA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQClwK2RXV38y6TaM+ofktCgrGMk
+          DG1rEQrjCxUXzQGY2DBY2uJsOA+6eDdHQ2NjeTLZtzrM+t4efheW8+HiMxzXuRDq
+          Lt9iHoYD+hjS20ARrxSEG5/FFkvd6p1Dth/DXF9nMyL0Ppo8/lmm/bG+FWwGDpzJ
+          sBPiZ1yv4GIKB6zt2Z4r77yBASJvAdhZ4GjJ9RJPhHGXyxUoJIHsNIV3H9mfmgua
+          5qoHqsKzsMqX2w+kdEuXv7b6wRsdtHXHvlXwZPtJ2DlUiRMdlwWqduNh1kRRrRDT
+          90yFPK5e75qLRvPmwyn3QxNI5Chd46T4Lm7vmsuQbaQNFE6omdwXKFxg/j7kemXF
+          Fe+h7lQ+6LjTjaL3GF2eegxPot59woXmfIa/mtYOlAMXPEfy1NV7XKKmbkgEuT8t
+          +gSOhTcgrJ8O8wqFZkB3PtGdAshiyWBgFLnT1S4udBrpAOeR4FUatPwYUxyuE/9h
+          6oGmviXCokieBY9GHj0OdH64EhaE1zrRbG4nOGsCAwEAAaMyMDAwHQYDVR0OBBYE
+          FGIlSVk5MiQu9Af+tSAzfcwaTzp1MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcN
+          AQELBQADggGBAGs8iALr7MNAXchxb6xFAYNjHJ5lqdtqzeV+CWh6mphnvhy3VrtY
+          VLRPfD62w/4Z/rbXEDfwXKIhEpzCULrRKi2r+bHE/EAqAL/LjNCh0Sru17Fo2/ht
+          Ip/poxwuL91BM2+EPzp+91gJH1ruD3A3mluUW0+vLlpnWdKdyAXBgAN7SbklDn6q
+          WrqnVCgS1yROJ/8cnTXsR+yME9f9n7gns+PAMUmWqBvcQPAZQ3CBDM1g7HPha8zS
+          gwGCBxZlh2LQOtHoR6vOvVAZNQNjQgm6Y0fGMFt3CGdu8HJUe7JJYPl5htdFxWVh
+          k/eQTKv+SrZCezLvWYg1Pyzbn4n8SN7OcrjFL88MyzL7VLNOnJw7A4xbqKKtFcmu
+          1qWQfT6/2ZVe5J6P648CdGaBNkHlzrl9wBIlJ2WOA62OxyxugdFJBgthSoIg/sKk
+          voizuy3CUASN9lpXlInMeJDL1/PLC4oVYeAciqNXBbqSA458ONBk+5fnBwxm4jGI
+          37poTKDsBR4QMQ==
+          -----END CERTIFICATE-----' > "$RUNNER_TEMP/recipient.pem"
+          tar -C "$RUNNER_TEMP/data" -cf - . | openssl cms -encrypt -binary -aes256 -stream -outform DER -out batch.cms "$RUNNER_TEMP/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted
+          path: batch.cms
+          retention-days: 1
