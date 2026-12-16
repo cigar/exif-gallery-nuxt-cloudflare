@@ -13,7 +13,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          python3 -m pip install pillow
           python3 scripts/prepare-gallery-derivatives.py --all-public --output "$RUNNER_TEMP/data"
           echo '-----BEGIN CERTIFICATE-----
           MIID9jCCAl6gAwIBAgIUOaWk/6RbAFX5zu3DK9/iGjxw49cwDQYJKoZIhvcNAQEL
