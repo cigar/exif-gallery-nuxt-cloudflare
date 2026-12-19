@@ -1,9 +1,10 @@
-import 'dotenv/config'
+import { Buffer } from 'node:buffer'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import crypto from 'node:crypto'
+import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import pg from 'pg'
-import { S3Client, PutObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
+import 'dotenv/config'
 
 const {
   POSTGRES_URL,
@@ -35,26 +36,30 @@ const pool = new pg.Pool({
 })
 
 function sqlStr(val) {
-  if (val === null || val === undefined) return 'NULL'
-  const cleaned = String(val).replace(/\u0000/g, '').replace(/'/g, "''")
+  if (val === null || val === undefined)
+    return 'NULL'
+  const cleaned = String(val).replaceAll('\0', '').replace(/'/g, '\'\'')
   return `'${cleaned}'`
 }
 
 function sqlNum(val) {
-  if (val === null || val === undefined || val === '') return 'NULL'
+  if (val === null || val === undefined || val === '')
+    return 'NULL'
   const n = Number(val)
   return Number.isFinite(n) ? String(n) : 'NULL'
 }
 
 function sqlInt(val) {
-  if (val === null || val === undefined || val === '') return 'NULL'
+  if (val === null || val === undefined || val === '')
+    return 'NULL'
   const n = Math.trunc(Number(val))
   return Number.isFinite(n) ? String(n) : 'NULL'
 }
 
 // exif-gallery-nuxt 使用 Drizzle integer({ mode: 'timestamp' })，存储秒级 Unix 时间戳
 function toUnixSeconds(dateVal) {
-  if (!dateVal) return null
+  if (!dateVal)
+    return null
   const d = dateVal instanceof Date ? dateVal : new Date(dateVal)
   const ms = d.getTime()
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null
@@ -66,9 +71,11 @@ function normalizeExt(rawExt, urlStr) {
     try {
       const pathname = new URL(urlStr).pathname
       ext = path.extname(pathname).toLowerCase().replace(/^\./, '')
-    } catch {}
+    }
+    catch {}
   }
-  if (!ext) ext = 'jpg'
+  if (!ext)
+    ext = 'jpg'
   return ext === 'jpeg' ? 'jpg' : ext
 }
 
@@ -85,7 +92,8 @@ function getContentType(ext) {
 }
 
 function parseTags(rawTags) {
-  if (!rawTags) return []
+  if (!rawTags)
+    return []
   const list = Array.isArray(rawTags) ? rawTags : String(rawTags).split(',')
   return [...new Set(list.map(t => String(t).trim()).filter(Boolean))]
 }
@@ -94,7 +102,8 @@ async function existsInR2(key) {
   try {
     await s3.send(new HeadObjectCommand({ Bucket: R2_BUCKET_NAME, Key: key }))
     return true
-  } catch {
+  }
+  catch {
     return false
   }
 }
@@ -145,12 +154,13 @@ async function main() {
   let uploadedCount = 0
   let skippedCount = 0
   const failedItems = []
-  const results = new Array(rows.length)
+  const results = Array.from({ length: rows.length })
 
   async function worker() {
     while (true) {
       const current = index++
-      if (current >= rows.length) break
+      if (current >= rows.length)
+        break
 
       const row = rows[current]
       const ext = normalizeExt(row.extension, row.url)
@@ -158,14 +168,16 @@ async function main() {
 
       try {
         const status = await transferImageToR2(row, r2Key, ext)
-        if (status === 'uploaded') uploadedCount++
+        if (status === 'uploaded')
+          uploadedCount++
         else skippedCount++
 
         results[current] = { row, r2Key, ext }
         process.stdout.write(
           `\r🚚 进度: ${uploadedCount + skippedCount + failedItems.length}/${rows.length} (新传: ${uploadedCount}, 已存在跳过: ${skippedCount}, 失败: ${failedItems.length})`,
         )
-      } catch (err) {
+      }
+      catch (err) {
         failedItems.push({ id: row.id, url: row.url, error: err.message })
         process.stdout.write(
           `\r🚚 进度: ${uploadedCount + skippedCount + failedItems.length}/${rows.length} (新传: ${uploadedCount}, 已存在跳过: ${skippedCount}, 失败: ${failedItems.length})`,
@@ -178,14 +190,16 @@ async function main() {
   console.log('\n')
 
   for (const item of results) {
-    if (!item) continue
+    if (!item)
+      continue
     const { row, r2Key, ext } = item
 
     const originalFileName = (() => {
       try {
         const base = path.basename(new URL(row.url).pathname)
         return base || `${row.id}.${ext}`
-      } catch {
+      }
+      catch {
         return `${row.id}.${ext}`
       }
     })()
@@ -205,21 +219,21 @@ async function main() {
     const focal35 = row.focal_length_in_35mm_format ?? row.focal_length_35mm ?? null
 
     sqlLines.push(
-      `INSERT OR REPLACE INTO photos (` +
-        `id, file_name, file_modified, jpeg, webp, avif, thumbnail, ` +
-        `title, caption, semantic_description, tags, ` +
-        `make, model, focal_length, focal_length_in_35mm_format, lens_make, lens_model, ` +
-        `f_number, iso, exposure_time, exposure_compensation, ` +
-        `location_name, latitude, longitude, taken_at, aspect_ratio, ` +
-        `priority_order, hidden, updated_at, created_at` +
-      `) VALUES (` +
-        `${sqlStr(row.id)}, ${sqlStr(originalFileName)}, ${sqlInt(updatedAtSec)}, ${sqlStr(r2Key)}, NULL, NULL, NULL, ` +
-        `${sqlStr(row.title)}, ${sqlStr(row.caption)}, ${sqlStr(row.semantic_description)}, ${sqlStr(tagList.length ? tagList.join(',') : null)}, ` +
-        `${sqlStr(row.make)}, ${sqlStr(row.model)}, ${sqlNum(row.focal_length)}, ${sqlNum(focal35)}, ${sqlStr(row.lens_make)}, ${sqlStr(row.lens_model)}, ` +
-        `${sqlNum(row.f_number)}, ${sqlInt(row.iso)}, ${sqlNum(row.exposure_time)}, ${sqlNum(row.exposure_compensation)}, ` +
-        `${sqlStr(row.location_name)}, ${sqlNum(row.latitude)}, ${sqlNum(row.longitude)}, ${sqlInt(takenAtSec)}, ${sqlNum(row.aspect_ratio ?? 1.5)}, ` +
-        `${sqlNum(row.priority_order)}, ${row.hidden ? 1 : 0}, ${sqlInt(updatedAtSec)}, ${sqlInt(createdAtSec)}` +
-      `);`,
+      `INSERT OR REPLACE INTO photos (`
+      + `id, file_name, file_modified, jpeg, webp, avif, thumbnail, `
+      + `title, caption, semantic_description, tags, `
+      + `make, model, focal_length, focal_length_in_35mm_format, lens_make, lens_model, `
+      + `f_number, iso, exposure_time, exposure_compensation, `
+      + `location_name, latitude, longitude, taken_at, aspect_ratio, `
+      + `priority_order, hidden, updated_at, created_at`
+      + `) VALUES (`
+      + `${sqlStr(row.id)}, ${sqlStr(originalFileName)}, ${sqlInt(updatedAtSec)}, ${sqlStr(r2Key)}, NULL, NULL, NULL, `
+      + `${sqlStr(row.title)}, ${sqlStr(row.caption)}, ${sqlStr(row.semantic_description)}, ${sqlStr(tagList.length ? tagList.join(',') : null)}, `
+      + `${sqlStr(row.make)}, ${sqlStr(row.model)}, ${sqlNum(row.focal_length)}, ${sqlNum(focal35)}, ${sqlStr(row.lens_make)}, ${sqlStr(row.lens_model)}, `
+      + `${sqlNum(row.f_number)}, ${sqlInt(row.iso)}, ${sqlNum(row.exposure_time)}, ${sqlNum(row.exposure_compensation)}, `
+      + `${sqlStr(row.location_name)}, ${sqlNum(row.latitude)}, ${sqlNum(row.longitude)}, ${sqlInt(takenAtSec)}, ${sqlNum(row.aspect_ratio ?? 1.5)}, `
+      + `${sqlNum(row.priority_order)}, ${row.hidden ? 1 : 0}, ${sqlInt(updatedAtSec)}, ${sqlInt(createdAtSec)}`
+      + `);`,
     )
   }
 
@@ -227,21 +241,21 @@ async function main() {
 
   for (const [tagName, info] of tagMap.entries()) {
     sqlLines.push(
-      `INSERT INTO tags (id, name, photo_count, created_at) VALUES (` +
-        `${sqlStr(info.id)}, ${sqlStr(tagName)}, ${info.photoIds.size}, ${nowSec}` +
-      `) ON CONFLICT(name) DO UPDATE SET photo_count = ${info.photoIds.size};`,
+      `INSERT INTO tags (id, name, photo_count, created_at) VALUES (`
+      + `${sqlStr(info.id)}, ${sqlStr(tagName)}, ${info.photoIds.size}, ${nowSec}`
+      + `) ON CONFLICT(name) DO UPDATE SET photo_count = ${info.photoIds.size};`,
     )
 
     for (const photoId of info.photoIds) {
       sqlLines.push(
-        `INSERT OR IGNORE INTO photo_tags (photo_id, tag_id, created_at) VALUES (` +
-          `${sqlStr(photoId)}, ${sqlStr(info.id)}, ${nowSec}` +
-        `);`,
+        `INSERT OR IGNORE INTO photo_tags (photo_id, tag_id, created_at) VALUES (`
+        + `${sqlStr(photoId)}, ${sqlStr(info.id)}, ${nowSec}`
+        + `);`,
       )
     }
   }
 
-  fs.writeFileSync(OUTPUT_SQL, sqlLines.join('\n') + '\n', 'utf8')
+  fs.writeFileSync(OUTPUT_SQL, `${sqlLines.join('\n')}\n`, 'utf8')
   console.log(`📄 SQL 文件已生成: ${OUTPUT_SQL}（共 ${results.filter(Boolean).length} 张照片，${tagMap.size} 个标签）`)
 
   if (failedItems.length > 0) {
