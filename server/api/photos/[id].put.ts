@@ -51,6 +51,9 @@ export default defineEventHandler(async (event) => {
     return updatedPhoto[0]
   }
   catch (error) {
+    if (error && typeof error === 'object' && 'statusCode' in error)
+      throw error
+
     throw createError({
       statusCode: 500,
       message: 'Failed to update photo',
