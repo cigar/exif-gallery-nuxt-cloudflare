@@ -89,7 +89,7 @@ assert.equal(isGalleryWebp(frame, 2560), false)
 let manifestRead = 0
 const manifest = {
   ...input,
-  getManifest: async key => {
+  getManifest: async (key) => {
     assert.equal(key, 'gallery-derivatives-v1/abc_01/manifest.json')
     manifestRead++
     return new Blob([JSON.stringify({ widths: [3200, 1600, 1600, 10000, '2048'] })])
@@ -98,6 +98,17 @@ const manifest = {
 const available = await galleryDetailManifestResponse(manifest)
 assert.deepEqual(await available.json(), { widths: [1600, 3200] })
 assert.equal(available.headers.get('Access-Control-Allow-Origin'), 'https://cigatang.xyz')
+assert.equal(available.headers.get('Vary'), 'Origin')
+const localDev = await galleryDetailManifestResponse({ ...manifest, requestOrigin: 'http://localhost:3000' })
+assert.equal(localDev.headers.get('Access-Control-Allow-Origin'), 'http://localhost:3000')
+const customAllowed = await galleryDetailManifestResponse({
+  ...manifest,
+  requestOrigin: 'https://photos.cigatang.xyz',
+  allowedOrigins: ['https://photos.cigatang.xyz'],
+})
+assert.equal(customAllowed.headers.get('Access-Control-Allow-Origin'), 'https://photos.cigatang.xyz')
+const untrusted = await galleryDetailManifestResponse({ ...manifest, requestOrigin: 'https://evil.example' })
+assert.equal(untrusted.headers.get('Access-Control-Allow-Origin'), 'https://cigatang.xyz')
 assert.deepEqual(await (await galleryDetailManifestResponse(manifest)).json(), { widths: [1600, 3200] })
 assert.equal(manifestRead, 1)
 visible = false
