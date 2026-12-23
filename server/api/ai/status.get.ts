@@ -1,13 +1,18 @@
-import { getServerGeminiConfig } from '../../utils/ai'
+import { getServerAICandidates } from '../../utils/ai'
 
 export default eventHandler(async (event) => {
   await requireUserSession(event)
 
-  const { apiKey, model } = getServerGeminiConfig(event)
+  const candidates = getServerAICandidates(event)
+  const primary = candidates[0]
 
   return {
-    configured: Boolean(apiKey),
-    provider: 'gemini' as const,
-    model,
+    configured: candidates.length > 0,
+    provider: primary?.provider ?? null,
+    model: primary?.model ?? '',
+    providers: candidates.map(c => ({
+      provider: c.provider,
+      model: c.model,
+    })),
   }
 })

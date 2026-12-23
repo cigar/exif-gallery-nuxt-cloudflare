@@ -15,11 +15,14 @@ export interface AIProviderConfig {
 }
 
 // 服务端环境变量 AI 配置状态
+export type ServerAIProviderType = 'openai' | 'gemini' | 'workers-ai'
+
 export interface ServerAIStatus {
   checked: boolean
   configured: boolean
-  provider: 'gemini'
+  provider: ServerAIProviderType | null
   model: string
+  providers: Array<{ provider: ServerAIProviderType, model: string }>
 }
 
 // 旧版 AI 配置接口（用于向后兼容）
@@ -128,8 +131,9 @@ export function useAIConfig() {
   const serverAIStatus = useState<ServerAIStatus>('server-ai-status', () => ({
     checked: false,
     configured: false,
-    provider: 'gemini',
+    provider: null,
     model: DEFAULT_GEMINI_MODEL,
+    providers: [],
   }))
 
   // 获取当前选中的供应商配置
@@ -158,16 +162,22 @@ export function useAIConfig() {
       return serverStatusPromise
     }
 
-    serverStatusPromise = $fetch<{ configured: boolean, provider: 'gemini', model: string }>('/api/ai/status')
+    serverStatusPromise = $fetch<{
+      configured: boolean
+      provider: ServerAIProviderType | null
+      model: string
+      providers?: Array<{ provider: ServerAIProviderType, model: string }>
+    }>('/api/ai/status')
       .then((res) => {
         serverAIStatus.value = {
           checked: true,
           configured: res.configured,
           provider: res.provider,
           model: res.model || DEFAULT_GEMINI_MODEL,
+          providers: res.providers || [],
         }
 
-        // 如果服务端已配置环境变量，且当前浏览器从未保存过本地 AI 配置，则自动启用
+        // 如果服务端已配置环境变量或 Workers AI，且当前浏览器从未保存过本地 AI 配置，则自动启用
         if (res.configured && !hadStoredConfig && !config.value.enabled) {
           config.value.enabled = true
           config.value.selectedProviderId = 'gemini'

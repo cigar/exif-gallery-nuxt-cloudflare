@@ -72,9 +72,14 @@ export default defineNuxtConfig({
     viewTransition: true,
   },
   runtimeConfig: {
+    aiProvider: process.env.NUXT_AI_PROVIDER || process.env.AI_PROVIDER || '',
+    openaiApiKey: process.env.NUXT_OPENAI_API_KEY || process.env.OPENAI_API_KEY || '',
+    openaiBaseUrl: process.env.NUXT_OPENAI_BASE_URL || process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
+    openaiModel: process.env.NUXT_OPENAI_MODEL || process.env.OPENAI_MODEL || 'gpt-4o-mini',
     geminiApiKey: process.env.NUXT_GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || '',
     geminiModel: process.env.NUXT_GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     geminiBaseUrl: process.env.NUXT_GEMINI_BASE_URL || process.env.GEMINI_BASE_URL || '',
+    workersAiModel: process.env.NUXT_WORKERS_AI_MODEL || process.env.WORKERS_AI_MODEL || '@cf/meta/llama-4-scout-17b-16e-instruct',
     public: {
       title: process.env.NUXT_PUBLIC_TITLE,
       description: process.env.NUXT_PUBLIC_DESCRIPTION,

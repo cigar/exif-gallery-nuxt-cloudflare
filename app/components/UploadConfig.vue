@@ -9,6 +9,19 @@ defineProps<{
 const { config: uploadConfig } = useUploadConfig()
 const { config: aiConfig, selectedProvider, serverAIStatus, usingServerAI, addProvider, updateProvider, removeProvider, setSelectedProvider } = useAIConfig()
 
+const serverProviderLabel = computed(() => {
+  switch (serverAIStatus.value.provider) {
+    case 'openai':
+      return 'OpenAI'
+    case 'gemini':
+      return 'Gemini'
+    case 'workers-ai':
+      return 'Workers AI'
+    default:
+      return 'Server AI'
+  }
+})
+
 // AI 供应商管理状态
 const showProviderDialog = ref(false)
 const editingProvider = ref<AIProviderConfig | null>(null)
@@ -47,11 +60,8 @@ function selectProvider(providerId: string) {
 </script>
 
 <template>
-  <div
-    class="gap-x-4 gap-y-2 grid grid-cols-1 md:grid-cols-2"
-    :class="{ 'opacity-50 pointer-events-none': disabled }"
-  >
-    <UploadConfigCard>
+  <div class="gap-x-4 gap-y-2 grid grid-cols-1 md:grid-cols-2">
+    <UploadConfigCard :class="{ 'opacity-50 pointer-events-none': disabled }">
       <template #status>
         <ItemStatus :label="$t('compression_config.title')" :checked="uploadConfig.enableCompression" />
         <Card v-if="uploadConfig.enableCompression" class="px-2 py-0 flex flex-row gap-2">
@@ -178,7 +188,11 @@ function selectProvider(providerId: string) {
                 v-if="serverAIStatus.configured"
                 class="text-xs text-muted-foreground p-2 border rounded-lg bg-muted/40"
               >
-                {{ usingServerAI ? $t('ai_config.server_env_active', { model: formatModelName(serverAIStatus.model) }) : $t('ai_config.server_env_available', { model: formatModelName(serverAIStatus.model) }) }}
+                {{
+                  usingServerAI
+                    ? $t('ai_config.server_env_active', { provider: serverProviderLabel, model: formatModelName(serverAIStatus.model) })
+                    : $t('ai_config.server_env_available', { provider: serverProviderLabel, model: formatModelName(serverAIStatus.model) })
+                }}
               </div>
               <!-- 供应商列表 -->
               <div>

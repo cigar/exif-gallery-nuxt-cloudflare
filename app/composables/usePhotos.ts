@@ -5,10 +5,14 @@ export function usePhotosInfinite(params?: MaybeRef<{
   camera?: string
   lens?: string
   search?: string
+  includeHidden?: boolean
+  hidden?: boolean
+  missingMeta?: boolean
 }>, limit = 12): {
   photos: Ref<IPhoto[]>
   hasMore: Ref<boolean>
   loadMore: () => Promise<void>
+  refresh: () => Promise<void>
   loading: Ref<boolean>
 } {
   const pStore = usePhotosStore()
@@ -52,16 +56,23 @@ export function usePhotosInfinite(params?: MaybeRef<{
       state.value.hasMore.value = response.hasMore
       state.value.photos.value.push(...response.data.map(deserializePhoto))
     }
-    catch (err: any) {
+    catch (err: unknown) {
       console.error(err)
-      toast.error('An error occurred', { description: err?.data?.message || err?.message || 'Failed to get photos' })
+      const message = err instanceof Error ? err.message : 'Failed to get photos'
+      toast.error('An error occurred', { description: message })
     }
     finally {
       loading.value = false
     }
   }
 
-  // 监听 key 变化（排序变化），切换 state 并加载数据
+  const refresh = async () => {
+    state.value.photos.value = []
+    state.value.hasMore.value = true
+    await loadMore()
+  }
+
+  // 监听 key 变化（排序或筛选变化），切换 state 并加载数据
   watch(key, (newKey) => {
     state.value = getOrCreateState(newKey)
     if (state.value.photos.value.length === 0)
@@ -78,6 +89,7 @@ export function usePhotosInfinite(params?: MaybeRef<{
       set: (v) => { state.value.hasMore.value = v },
     }),
     loadMore,
+    refresh,
     loading,
   }
 }
@@ -96,9 +108,10 @@ export function usePhoto(id: MaybeRef<string>) {
       })
       photo.value = deserializePhoto(response)
     }
-    catch (err: any) {
+    catch (err: unknown) {
       console.error(err)
-      toast.error('An error occurred', { description: err?.data?.message || err?.message || 'Failed to get photo' })
+      const message = err instanceof Error ? err.message : 'Failed to get photo'
+      toast.error('An error occurred', { description: message })
     }
     finally {
       loading.value = false
@@ -118,16 +131,28 @@ export function usePhoto(id: MaybeRef<string>) {
 
 export function useDeletePhoto() {
   const { t } = useI18n()
+  const pStore = usePhotosStore()
   const deletingPhoto = ref<string>()
-  async function deletePhoto(id: string) {
+  async function deletePhoto(id: string, options?: { silent?: boolean }): Promise<boolean> {
     deletingPhoto.value = id
-    await $fetch(`/api/photos/${id}`, { method: 'DELETE' }).then(() => {
-      toast.success(t('toast.delete_success'))
-    }).catch((e) => {
-      toast.error('An error occurred', { description: e.message || 'Please try again' })
-    }).finally(() => {
+    try {
+      await $fetch(`/api/photos/${id}`, { method: 'DELETE' })
+      pStore.removePhoto(id)
+      if (!options?.silent) {
+        toast.success(t('toast.delete_success'))
+      }
+      return true
+    }
+    catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Please try again'
+      if (!options?.silent) {
+        toast.error(t('toast.delete_failed'), { description: message })
+      }
+      return false
+    }
+    finally {
       deletingPhoto.value = ''
-    })
+    }
   }
   return { deletingPhoto, deletePhoto }
 }

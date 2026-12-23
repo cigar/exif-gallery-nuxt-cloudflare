@@ -103,9 +103,9 @@ ai_config:
   use_custom_model: 'Use custom model: "{model}"'
   search_to_add_custom_model: Type in search box to add custom model
   models: models
-  server_env: Server Env
-  server_env_active: Using server-configured Gemini ({model}) via environment variable; no browser API key required
-  server_env_available: Server Gemini ({model}) is configured, currently overridden by local browser API key
+  server_env: Server AI
+  server_env_active: Using server {provider} ({model}) with automatic fallback; no browser API key required
+  server_env_available: Server {provider} ({model}) is configured, currently overridden by local browser API key
 file_upload:
   title: Upload file
   description: Drag or drop your files here or click to upload
@@ -115,13 +115,26 @@ upload_photo:
   untitled: Untitled
   upload_button: Upload
   ai_button: AI Recognition
+  ai_all_button: AI Analyze All
   ai_error: AI Analysis Failed
   ai_error_retry: Please try again
   upload_all: Upload All
+  upload_ready: Upload Ready ({count})
+  clear_queue: Clear Queue
+  queue_summary: '{total} total • {ready} ready • {processing} processing'
+  uploading_count: Uploading {count}
+  upload_success: Uploaded {title}
+  upload_failed: Upload failed
+  derivatives_warning: Gallery thumbnails were not fully generated
 edit_photo:
   title: Edit Photo
   cancel: Cancel
   save_changes: Save Changes
+  hide_photo: Hide photo (admin only)
+  ai_fill: AI Auto-Fill
+  ai_fill_success: AI generated title, caption, and tags
+  update_success: Photo updated successfully
+  update_failed: Failed to update photo
 basic_info:
   title: Basic Information
   photo_title: Title
@@ -161,6 +174,47 @@ ai:
   semantic: Briefly describe the image content directly without leading phrases
 toast:
   delete_success: Photo deleted successfully
+  delete_failed: Failed to delete photo
+admin:
+  batch_edit: Batch Edit
+  exit_batch: Done
+  view_list: List View
+  view_grid: Grid View
+  refresh: Refresh
+  filter_all: All
+  filter_public: Public
+  filter_hidden: Hidden
+  filter_missing_meta: Missing Meta
+  loaded_count: '{count} loaded'
+  select_all: Select All
+  deselect_all: Deselect All
+  selected_count: '{count} selected'
+  batch_ai_progress: AI Filling ({current}/{total})
+  batch_add_tags: Add Tags
+  batch_add_tags_desc: Append tags to {count} selected photos (comma-separated)
+  batch_add_tags_placeholder: e.g. portrait, film, night
+  batch_ai_fill: AI Auto-Fill
+  batch_hide: Hide
+  batch_show: Unhide
+  batch_delete: Delete
+  hidden_badge: Hidden
+  missing_meta_badge: Needs Meta
+  action_hide: Hide photo
+  action_show: Unhide photo
+  empty_photos: No photos yet. Upload your first photo to get started.
+  clear_filters: Clear Filters
+  delete_confirm_title: Delete photo(s)?
+  delete_confirm_single: Permanently delete "{title}" and all of its image files? This cannot be undone.
+  delete_confirm_batch: Permanently delete {count} selected photos and all of their image files? This cannot be undone.
+  delete_confirm_action: Delete Permanently
+  toast_hidden: Photo hidden
+  toast_visible: Photo is now public
+  batch_delete_success: Deleted {count} photos
+  batch_hide_success: Hidden {count} photos
+  batch_show_success: Made {count} photos public
+  batch_tag_success: Added tags to {count} photos
+  batch_ai_success: AI auto-filled {count} photos
+  batch_partial_result: '{success} succeeded, {failed} failed'
 search:
   placeholder: Search by title, description, location or tags...
   hint: Multi-keyword search supported, separate with spaces (e.g. Canon sunset)

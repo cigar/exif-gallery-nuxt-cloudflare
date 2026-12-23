@@ -90,3 +90,18 @@ export async function getAiImageAnalysis(imageFile: File, compress = true): Prom
 
   throw new Error('AI secret key is missing. Please provide it in the settings or configure NUXT_GEMINI_API_KEY on the server.')
 }
+
+/**
+ * 通过已上传图片的 URL（如 `/photos/xxx`）调用 AI 分析
+ * 用于后台编辑弹窗单张补全与批量补全历史照片
+ */
+export async function getAiImageAnalysisFromUrl(imageUrl: string, compress = false): Promise<ImageAnalysisResult> {
+  const response = await fetch(imageUrl)
+  if (!response.ok) {
+    throw new Error(`Failed to load image for AI analysis (${response.status})`)
+  }
+  const blob = await response.blob()
+  const mimeType = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg'
+  const file = new File([blob], 'photo.jpg', { type: mimeType })
+  return getAiImageAnalysis(file, compress)
+}

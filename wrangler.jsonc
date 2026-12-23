@@ -19,6 +19,9 @@
   "cache": {
     "enabled": true
   },
+  "ai": {
+    "binding": "AI"
+  },
   "r2_buckets": [
     {
       "binding": "BLOB",

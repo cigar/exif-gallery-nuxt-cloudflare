@@ -1,10 +1,8 @@
 import { db } from '@nuxthub/db'
-import { and, asc, desc, eq, inArray, like, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm'
 import { setGalleryPhotosCacheHeaders } from '../../utils/cache'
 
 export default eventHandler(async (event) => {
-  setGalleryPhotosCacheHeaders(event)
-
   const query = getQuery(event)
   const {
     limit = 20,
@@ -16,7 +14,24 @@ export default eventHandler(async (event) => {
     lens,
     search,
     album: albumSlug,
+    includeHidden,
+    hidden,
+    missingMeta,
   } = query
+
+  const wantsAdminFilter = includeHidden === 'true' || hidden === 'true' || hidden === 'false' || missingMeta === 'true'
+  let isAdmin = false
+  if (wantsAdminFilter) {
+    const session = await getUserSession(event)
+    isAdmin = Boolean(session?.user)
+  }
+
+  if (isAdmin && wantsAdminFilter) {
+    setHeader(event, 'Cache-Control', 'private, no-store')
+  }
+  else {
+    setGalleryPhotosCacheHeaders(event)
+  }
 
   const requestedLimit = Number(limit)
   const requestedOffset = Number(offset)
@@ -69,11 +84,34 @@ export default eventHandler(async (event) => {
     }
   }
 
+  if (isAdmin && missingMeta === 'true') {
+    conditions.push(
+      or(
+        isNull(schema.photo.title),
+        eq(schema.photo.title, ''),
+        isNull(schema.photo.tags),
+        eq(schema.photo.tags, ''),
+      ),
+    )
+  }
+
   const orderColumn = orderBy === 'createdAt'
     ? schema.photo.createdAt
     : schema.photo.takenAt
   const orderExpression = order === 'asc' ? asc(orderColumn) : desc(orderColumn)
-  const photoConditions = and(eq(schema.photo.hidden, false), ...conditions)
+
+  const visibilityCondition = isAdmin
+    ? hidden === 'true'
+      ? eq(schema.photo.hidden, true)
+      : hidden === 'false'
+        ? eq(schema.photo.hidden, false)
+        : includeHidden === 'true'
+          ? undefined
+          : eq(schema.photo.hidden, false)
+    : eq(schema.photo.hidden, false)
+
+  const allConditions = [visibilityCondition, ...conditions].filter(Boolean)
+  const photoConditions = allConditions.length > 0 ? and(...allConditions) : undefined
   const queryLimit = limitNum + 1
 
   if (albumSlug) {
