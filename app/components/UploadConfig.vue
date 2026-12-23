@@ -7,7 +7,7 @@ defineProps<{
 }>()
 
 const { config: uploadConfig } = useUploadConfig()
-const { config: aiConfig, selectedProvider, addProvider, updateProvider, removeProvider, setSelectedProvider } = useAIConfig()
+const { config: aiConfig, selectedProvider, serverAIStatus, usingServerAI, addProvider, updateProvider, removeProvider, setSelectedProvider } = useAIConfig()
 
 // AI 供应商管理状态
 const showProviderDialog = ref(false)
@@ -145,12 +145,22 @@ function selectProvider(providerId: string) {
       <template #status>
         <ItemStatus :label="$t('ai_config.title')" :checked="aiConfig.enabled">
           <span>{{ $t('ai_config.title') }}</span>
-          <Badge v-if="aiConfig.enabled && selectedProvider" variant="outline" class="ml-2 rounded-lg">
-            {{ selectedProvider.name }}
-          </Badge>
-          <Badge v-if="aiConfig.enabled && selectedProvider?.model" variant="outline" class="ml-1 rounded-lg">
-            {{ formatModelName(selectedProvider.model) }}
-          </Badge>
+          <template v-if="aiConfig.enabled && usingServerAI">
+            <Badge variant="secondary" class="ml-2 rounded-lg">
+              {{ $t('ai_config.server_env') }}
+            </Badge>
+            <Badge variant="outline" class="ml-1 rounded-lg">
+              {{ formatModelName(serverAIStatus.model) }}
+            </Badge>
+          </template>
+          <template v-else-if="aiConfig.enabled && selectedProvider">
+            <Badge variant="outline" class="ml-2 rounded-lg">
+              {{ selectedProvider.name }}
+            </Badge>
+            <Badge v-if="selectedProvider.model" variant="outline" class="ml-1 rounded-lg">
+              {{ formatModelName(selectedProvider.model) }}
+            </Badge>
+          </template>
         </ItemStatus>
       </template>
       <template #config>
@@ -164,6 +174,12 @@ function selectProvider(providerId: string) {
           </div>
           <CollapsibleContent>
             <div class="ml-6 flex flex-col gap-4">
+              <div
+                v-if="serverAIStatus.configured"
+                class="text-xs text-muted-foreground p-2 border rounded-lg bg-muted/40"
+              >
+                {{ usingServerAI ? $t('ai_config.server_env_active', { model: formatModelName(serverAIStatus.model) }) : $t('ai_config.server_env_available', { model: formatModelName(serverAIStatus.model) }) }}
+              </div>
               <!-- 供应商列表 -->
               <div>
                 <div class="mb-2 flex items-center justify-between">

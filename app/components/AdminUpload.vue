@@ -21,7 +21,19 @@ const processLoading = ref(true)
 const uploadLoading = ref(false)
 
 const { config: uploadConfig } = useUploadConfig()
-const { config: aiConfig } = useAIConfig()
+const { config: aiConfig, fetchServerAIStatus } = useAIConfig()
+
+onMounted(() => {
+  if (loggedIn.value) {
+    fetchServerAIStatus()
+  }
+})
+
+watch(loggedIn, (isLoggedIn) => {
+  if (isLoggedIn) {
+    fetchServerAIStatus()
+  }
+})
 
 function setFile(fileEntry: FileEntry) {
   const index = files.value.findIndex(f => f.id === fileEntry.id)
@@ -105,10 +117,10 @@ async function upload(fileEntry: FileEntry) {
       setFile(fileEntry)
     }
   }
-  catch (error: any) {
+  catch (error: unknown) {
     console.error(error)
     toast.error('上传失败', {
-      description: error?.message || '上传失败',
+      description: error instanceof Error ? error.message : '上传失败',
     })
     fileEntry.uploadLoading = false
     setFile(fileEntry)
@@ -197,8 +209,9 @@ async function processFileAiDescription(fileEntry: FileEntry, thumbnailFile?: Fi
   setFile(fileEntry)
   try {
     const thumbnail = thumbnailFile || fileEntry.compressedFile?.thumbnail
-    const fileToAnalyze = thumbnail instanceof File ? thumbnail : fileEntry.file
-    const aiData = await aiLimit(() => getAiImageAnalysis(fileToAnalyze, thumbnail instanceof File))
+    const hasThumbnail = thumbnail instanceof File
+    const fileToAnalyze = hasThumbnail ? thumbnail : fileEntry.file
+    const aiData = await aiLimit(() => getAiImageAnalysis(fileToAnalyze, !hasThumbnail))
     fileEntry.photo = { ...fileEntry.photo, ...aiData, tags: aiData.tags.join(',') }
   }
   catch (error: unknown) {
@@ -214,10 +227,11 @@ async function processFileAiDescription(fileEntry: FileEntry, thumbnailFile?: Fi
 async function processFile(fileEntry: FileEntry) {
   await processFileExif(fileEntry)
   const task: Promise<unknown>[] = []
+  const willGenerateThumbnail = uploadConfig.value.enableCompression && uploadConfig.value.formats.thumbnail
   if (uploadConfig.value.enableCompression) {
     task.push(processFileCompress(fileEntry))
   }
-  if (!uploadConfig.value.formats.thumbnail && aiConfig.value.enabled) {
+  if (!willGenerateThumbnail && aiConfig.value.enabled) {
     task.push(processFileAiDescription(fileEntry))
   }
   await Promise.allSettled(task)

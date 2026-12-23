@@ -103,6 +103,9 @@ ai_config:
   use_custom_model: 'Use custom model: "{model}"'
   search_to_add_custom_model: Type in search box to add custom model
   models: models
+  server_env: Server Env
+  server_env_active: Using server-configured Gemini ({model}) via environment variable; no browser API key required
+  server_env_available: Server Gemini ({model}) is configured, currently overridden by local browser API key
 file_upload:
   title: Upload file
   description: Drag or drop your files here or click to upload

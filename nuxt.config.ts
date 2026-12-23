@@ -72,6 +72,9 @@ export default defineNuxtConfig({
     viewTransition: true,
   },
   runtimeConfig: {
+    geminiApiKey: process.env.NUXT_GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || '',
+    geminiModel: process.env.NUXT_GEMINI_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    geminiBaseUrl: process.env.NUXT_GEMINI_BASE_URL || process.env.GEMINI_BASE_URL || '',
     public: {
       title: process.env.NUXT_PUBLIC_TITLE,
       description: process.env.NUXT_PUBLIC_DESCRIPTION,
