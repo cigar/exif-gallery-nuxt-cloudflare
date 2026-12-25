@@ -33,9 +33,10 @@ const attrs = useAttrs()
       <slot>
         <Button
           v-bind="{ ...attrs, ...buttonProps }"
+          :disabled="Boolean(attrs.disabled) || loading"
         >
           <Spinner v-if="loading" class="animate-spin" />
-          <div :class="icon" />
+          <div v-else-if="icon" :class="icon" />
         </Button>
       </slot>
     </TooltipTrigger>

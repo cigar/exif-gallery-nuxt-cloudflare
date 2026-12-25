@@ -89,9 +89,47 @@ export function usePhotosInfinite(params?: MaybeRef<{
   }
 
   const refresh = async () => {
-    state.value.photos.value = []
-    state.value.hasMore.value = true
-    await loadMore()
+    if (loading.value)
+      return
+
+    error.value = undefined
+    try {
+      loading.value = true
+      const currentParams = paramsValue.value
+      if (currentParams?.semantic && currentParams?.search?.trim()) {
+        const response = await $fetch<{
+          data: SerializeObject<APIDataPhoto>[]
+          mode: string
+        }>('/api/ai/search', {
+          method: 'POST',
+          body: {
+            query: currentParams.search.trim(),
+            limit: Math.max(limit, 24),
+          },
+        })
+        state.value.hasMore.value = false
+        state.value.photos.value = response.data.map(deserializePhoto)
+      }
+      else {
+        const response = await $fetch('/api/photos', {
+          params: {
+            ...currentParams,
+            limit,
+            offset: 0,
+          },
+        })
+        state.value.hasMore.value = response.hasMore
+        state.value.photos.value = response.data.map(deserializePhoto)
+      }
+    }
+    catch (err: unknown) {
+      console.error(err)
+      const message = err instanceof Error ? err.message : 'Failed to refresh photos'
+      toast.error('An error occurred', { description: message })
+    }
+    finally {
+      loading.value = false
+    }
   }
 
   // 监听 key 变化（排序或筛选变化），切换 state 并加载数据
