@@ -112,6 +112,10 @@ ai_config:
   server_env: Server AI
   server_env_active: Using server {provider} ({model}) with automatic fallback; no browser API key required
   server_env_available: Server {provider} ({model}) is configured, currently overridden by local browser API key
+  output_language: AI Output Language
+  lang_auto: Follow UI Language
+  lang_en: English
+  lang_zh: 简体中文 (Chinese)
 file_upload:
   title: Upload file
   description: Drag or drop your files here or click to upload

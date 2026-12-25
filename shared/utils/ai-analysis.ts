@@ -142,34 +142,76 @@ export function formatExifContextForPrompt(exif?: PhotoExifContext): string {
 }
 
 export function buildEnhancedAiPrompt(options: {
-  basePrompt: string
+  basePrompt?: string
+  language: 'en' | 'zh'
   exif?: PhotoExifContext
   existingTags?: string[]
   albums?: AlbumSummaryHint[]
 }): string {
-  const sections: string[] = [options.basePrompt]
+  const isZh = options.language === 'zh'
+  const sections: string[] = []
+
+  if (options.basePrompt) {
+    sections.push(options.basePrompt)
+  }
+  else if (isZh) {
+    sections.push(
+      '请分析这张照片，用简体中文提供以下信息：\n'
+      + '- title：不超过8个字的简洁标题\n'
+      + '- caption：不超过25个字描述照片要点，无需标点符号\n'
+      + '- tags：最多3-4个关键词标签，描述主要元素（避免形容词和副词）\n'
+      + '- semanticDescription：简要直接地描述照片内容与光线构图，无需引导性语句',
+    )
+  }
+  else {
+    sections.push(
+      'Analyze this photograph and provide the following fields strictly in English:\n'
+      + '- title: A concise title (within 6 words)\n'
+      + '- caption: A brief summary of the key subject (within 12 words, no trailing punctuation)\n'
+      + '- tags: Up to 3-4 concise keyword tags describing main elements (avoid adjectives and adverbs)\n'
+      + '- semanticDescription: A direct, concise description of the scene, subject, lighting, and composition without introductory phrases',
+    )
+  }
 
   const exifSummary = formatExifContextForPrompt(options.exif)
   if (exifSummary) {
-    sections.push(`摄影 EXIF 上下文（仅供理解拍摄环境与风格参考，不要直接生硬抄写参数）：${exifSummary}`)
+    sections.push(
+      isZh
+        ? `摄影 EXIF 上下文（仅供理解拍摄环境与风格参考，不要直接生硬抄写参数）：${exifSummary}`
+        : `Camera EXIF context (for understanding shooting conditions and style only; do not mechanically copy raw numbers): ${exifSummary}`,
+    )
   }
 
   if (options.existingTags && options.existingTags.length > 0) {
-    sections.push(`图库已有高频标签（请优先复用其中贴合的标签，保持标签体系统一，无合适标签再新建）：${options.existingTags.slice(0, 30).join(', ')}`)
+    sections.push(
+      isZh
+        ? `图库已有高频标签（请优先复用其中贴合的标签，保持标签体系统一，无合适标签再新建）：${options.existingTags.slice(0, 30).join(', ')}`
+        : `Existing popular gallery tags (prefer reusing matching tags for consistency; only create new ones when needed): ${options.existingTags.slice(0, 30).join(', ')}`,
+    )
   }
 
-  sections.push('请同时识别画面主色调 colorTone（仅限以下值之一：warm、golden、cool、blue、green、monochrome、vivid）和 2-4 字氛围词 mood（如：宁静、电影感、复古、明快）。并在 semanticDescription 中自然融入画面的色彩氛围。')
+  sections.push(
+    isZh
+      ? '请同时识别画面主色调 colorTone（仅限以下值之一：warm、golden、cool、blue、green、monochrome、vivid）和 2-4 字中文氛围词 mood（如：宁静、电影感、复古、明快），并在 semanticDescription 中自然融入画面的色彩氛围。'
+      : 'Also identify the dominant colorTone (must be one of: warm, golden, cool, blue, green, monochrome, vivid) and a 1-2 word English mood (e.g. serene, cinematic, vintage, vibrant), naturally weaving the lighting and color atmosphere into semanticDescription.',
+  )
 
   if (options.albums && options.albums.length > 0) {
     const albumLines = options.albums
       .slice(0, 20)
       .map(a => `- slug="${a.slug}" title="${a.title}"${a.locationName ? ` location="${a.locationName}"` : ''}${a.description ? ` desc="${a.description}"` : ''}`)
       .join('\n')
-    sections.push(`图库现有相册列表（如照片高度匹配某个相册，请在 suggestedAlbumSlug 填入对应 slug，否则留空字符串 ""）：\n${albumLines}`)
+    sections.push(
+      isZh
+        ? `图库现有相册列表（如照片高度匹配某个相册，请在 suggestedAlbumSlug 填入对应 slug，否则留空字符串 ""）：\n${albumLines}`
+        : `Existing gallery albums (if this photo strongly matches an album, set suggestedAlbumSlug to its slug; otherwise use ""):\n${albumLines}`,
+    )
   }
 
   sections.push(
-    '请严格按照以下 JSON 格式返回结果（不要输出多余解释）：{"title": "", "caption": "", "tags": [], "semanticDescription": "", "colorTone": "warm", "mood": "", "suggestedAlbumSlug": ""}',
+    isZh
+      ? '重要：title、caption、tags、mood、semanticDescription 必须全部使用简体中文。请严格按照以下 JSON 格式返回结果（不要输出多余解释）：{"title": "", "caption": "", "tags": [], "semanticDescription": "", "colorTone": "warm", "mood": "", "suggestedAlbumSlug": ""}'
+      : 'IMPORTANT: title, caption, tags, mood, and semanticDescription MUST all be written in English. Return strictly valid JSON matching this schema with no extra commentary: {"title": "", "caption": "", "tags": [], "semanticDescription": "", "colorTone": "warm", "mood": "", "suggestedAlbumSlug": ""}',
   )
 
   return sections.join('\n\n')

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AIProviderConfig } from '../composables/useAIConfig'
+import type { AIOutputLanguage, AIProviderConfig } from '../composables/useAIConfig'
 import { formatModelName } from '../utils/aiProviders'
 
 defineProps<{
@@ -20,6 +20,13 @@ const serverProviderLabel = computed(() => {
     default:
       return 'Server AI'
   }
+})
+
+const outputLanguage = computed<AIOutputLanguage>({
+  get: () => aiConfig.value.outputLanguage || 'auto',
+  set: (val) => {
+    aiConfig.value.outputLanguage = val
+  },
 })
 
 // AI 供应商管理状态
@@ -184,6 +191,28 @@ function selectProvider(providerId: string) {
           </div>
           <CollapsibleContent>
             <div class="ml-6 flex flex-col gap-4">
+              <!-- AI 输出语言 -->
+              <div class="flex flex-wrap gap-2 items-center justify-between">
+                <Label for="ai-output-language" class="text-xs text-muted-foreground">
+                  {{ $t('ai_config.output_language') }}
+                </Label>
+                <Select v-model="outputLanguage">
+                  <SelectTrigger id="ai-output-language" class="text-xs h-8 w-40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">
+                      {{ $t('ai_config.lang_auto') }}
+                    </SelectItem>
+                    <SelectItem value="en">
+                      {{ $t('ai_config.lang_en') }}
+                    </SelectItem>
+                    <SelectItem value="zh">
+                      {{ $t('ai_config.lang_zh') }}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
               <div
                 v-if="serverAIStatus.configured"
                 class="text-xs text-muted-foreground p-2 border rounded-lg bg-muted/40"

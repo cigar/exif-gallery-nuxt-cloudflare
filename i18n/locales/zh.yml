@@ -112,6 +112,10 @@ ai_config:
   server_env: 服务端 AI
   server_env_active: 正在使用服务端 {provider}（{model}），支持自动降级，无需在浏览器填写密钥
   server_env_available: 服务端已配置 {provider}（{model}），当前优先使用浏览器本地密钥
+  output_language: AI 输出语言
+  lang_auto: 跟随界面语言
+  lang_en: English（英文）
+  lang_zh: 简体中文
 file_upload:
   title: 上传文件
   description: 拖拽或点击此处上传文件

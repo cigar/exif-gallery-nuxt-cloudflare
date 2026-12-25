@@ -75,12 +75,11 @@ export async function getAiImageAnalysis(
     return EMPTY_RESULT
   }
 
-  const { t } = useNuxtApp().$i18n
-  const basePrompt = `${t('ai.question')}\n`
-    + `- ${t('ai.title')}\n`
-    + `- ${t('ai.caption')}\n`
-    + `- ${t('ai.tags')}\n`
-    + `- ${t('ai.semantic')}`
+  const { locale } = useNuxtApp().$i18n
+  const configuredLang = config.value.outputLanguage || 'auto'
+  const resolvedLanguage: 'en' | 'zh' = configuredLang === 'auto'
+    ? (String(locale.value).toLowerCase().startsWith('zh') ? 'zh' : 'en')
+    : configuredLang
 
   let existingTags = context?.existingTags
   let albums = context?.albums
@@ -94,7 +93,7 @@ export async function getAiImageAnalysis(
   }
 
   const AI_IMAGE_PROMPT = buildEnhancedAiPrompt({
-    basePrompt,
+    language: resolvedLanguage,
     exif: context?.exif,
     existingTags,
     albums,

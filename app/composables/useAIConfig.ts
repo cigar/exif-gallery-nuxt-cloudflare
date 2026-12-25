@@ -1,5 +1,6 @@
 // 供应商类型
 export type ProviderType = 'openai' | 'gemini'
+export type AIOutputLanguage = 'auto' | 'en' | 'zh'
 
 // 供应商配置接口
 export interface AIProviderConfig {
@@ -37,6 +38,7 @@ interface LegacyAIConfig {
 export interface AIConfig {
   enabled: boolean // AI 功能总开关
   selectedProviderId: string // 当前选中的供应商ID
+  outputLanguage?: AIOutputLanguage // AI 输出语言：自动跟随界面 / 英文 / 中文
   providers: Record<string, AIProviderConfig> // 所有供应商配置
 }
 
@@ -98,6 +100,7 @@ function migrateLegacyConfig(legacy: LegacyAIConfig): AIConfig {
 const defaultConfig: AIConfig = {
   enabled: false,
   selectedProviderId: 'gemini',
+  outputLanguage: 'auto',
   providers: defaultProviders,
 }
 
@@ -117,8 +120,11 @@ export function useAIConfig() {
             return migrateLegacyConfig(parsed as LegacyAIConfig)
           }
 
-          // 返回新版配置
-          return parsed
+          // 返回新版配置，补齐新增字段默认值
+          return {
+            ...defaultConfig,
+            ...parsed,
+          }
         }
         catch {
           return defaultConfig

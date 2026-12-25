@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SerializeObject } from 'nitropack'
 import type { ImageAnalysisResult } from '~~/shared/utils/ai-analysis'
+import type { AIOutputLanguage } from '~/composables/useAIConfig'
 
 const emit = defineEmits<{
   completed: []
@@ -23,6 +24,12 @@ type BackfillMode = 'missingOnly' | 'overwriteAll'
 
 const mode = ref<BackfillMode>('missingOnly')
 const autoAssignAlbum = ref(false)
+const outputLanguage = computed<AIOutputLanguage>({
+  get: () => aiConfig.value.outputLanguage || 'auto',
+  set: (val) => {
+    aiConfig.value.outputLanguage = val
+  },
+})
 const loadingList = ref(false)
 const totalCount = ref(0)
 const missingCount = ref(0)
@@ -269,11 +276,34 @@ function stopBackfill() {
           </button>
         </div>
 
-        <!-- 自动相册归类开关 -->
-        <label class="text-sm flex gap-2 cursor-pointer select-none items-center">
-          <Checkbox v-model="autoAssignAlbum" :disabled="running" />
-          <span>{{ $t('admin.backfill_auto_album') }}</span>
-        </label>
+        <!-- AI 输出语言 + 自动相册归类 -->
+        <div class="flex flex-wrap gap-3 items-center justify-between">
+          <label class="text-sm flex gap-2 cursor-pointer select-none items-center">
+            <Checkbox v-model="autoAssignAlbum" :disabled="running" />
+            <span>{{ $t('admin.backfill_auto_album') }}</span>
+          </label>
+          <div class="flex gap-2 items-center">
+            <Label class="text-xs text-muted-foreground shrink-0">
+              {{ $t('ai_config.output_language') }}
+            </Label>
+            <Select v-model="outputLanguage" :disabled="running">
+              <SelectTrigger class="text-xs h-8 w-36">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">
+                  {{ $t('ai_config.lang_auto') }}
+                </SelectItem>
+                <SelectItem value="en">
+                  {{ $t('ai_config.lang_en') }}
+                </SelectItem>
+                <SelectItem value="zh">
+                  {{ $t('ai_config.lang_zh') }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
 
         <!-- 进度与实时预览 -->
         <div v-if="running || processedCount > 0" class="p-3 border rounded-lg bg-muted/30 flex flex-col gap-3">
