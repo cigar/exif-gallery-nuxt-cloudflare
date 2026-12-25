@@ -1,5 +1,6 @@
 import { db } from '@nuxthub/db'
 import { and, asc, desc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm'
+import { PHOTO_COLOR_TONES } from '~~/shared/utils/ai-analysis'
 import { setGalleryPhotosCacheHeaders } from '../../utils/cache'
 
 export default eventHandler(async (event) => {
@@ -13,6 +14,7 @@ export default eventHandler(async (event) => {
     camera,
     lens,
     search,
+    color,
     album: albumSlug,
     includeHidden,
     hidden,
@@ -84,13 +86,36 @@ export default eventHandler(async (event) => {
     }
   }
 
+  if (color) {
+    const toneDef = PHOTO_COLOR_TONES.find(c => c.value === String(color).toLowerCase())
+    if (toneDef) {
+      conditions.push(
+        or(
+          ...toneDef.keywords.flatMap((kw) => {
+            const pattern = `%${kw}%`
+            return [
+              like(schema.photo.title, pattern),
+              like(schema.photo.caption, pattern),
+              like(schema.photo.semanticDescription, pattern),
+              like(schema.photo.tags, pattern),
+            ]
+          }),
+        ),
+      )
+    }
+  }
+
   if (isAdmin && missingMeta === 'true') {
     conditions.push(
       or(
         isNull(schema.photo.title),
         eq(schema.photo.title, ''),
+        isNull(schema.photo.caption),
+        eq(schema.photo.caption, ''),
         isNull(schema.photo.tags),
         eq(schema.photo.tags, ''),
+        isNull(schema.photo.semanticDescription),
+        eq(schema.photo.semanticDescription, ''),
       ),
     )
   }

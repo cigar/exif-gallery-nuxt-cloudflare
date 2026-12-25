@@ -16,6 +16,8 @@ const pStore = usePhotosStore()
 const editedPhoto = ref<IPhoto>()
 const isSaving = ref(false)
 const isGeneratingAI = ref(false)
+const aiInsights = ref<{ colorTone?: string, mood?: string, suggestedAlbumSlug?: string } | null>(null)
+const assigningAlbum = ref(false)
 
 const canUseAI = computed(() => {
   return Boolean(aiConfig.value.enabled || serverAIStatus.value.configured)
@@ -30,6 +32,7 @@ watch(() => photo, (val) => {
 watch(open, (val) => {
   if (val && photo) {
     editedPhoto.value = { ...photo }
+    aiInsights.value = null
     if (loggedIn.value) {
       fetchServerAIStatus()
     }
@@ -63,13 +66,32 @@ async function generateWithAI() {
 
   try {
     isGeneratingAI.value = true
-    const aiData = await getAiImageAnalysisFromUrl(source.path, source.needsCompress)
+    const aiData = await getAiImageAnalysisFromUrl(source.path, source.needsCompress, {
+      exif: {
+        make: editedPhoto.value.make,
+        model: editedPhoto.value.model,
+        lensModel: editedPhoto.value.lensModel,
+        focalLength: editedPhoto.value.focalLength,
+        focalLengthIn35mmFormat: editedPhoto.value.focalLengthIn35mmFormat,
+        fNumber: editedPhoto.value.fNumber,
+        iso: editedPhoto.value.iso,
+        exposureTime: editedPhoto.value.exposureTime,
+        locationName: editedPhoto.value.locationName,
+        takenAt: editedPhoto.value.takenAt,
+      },
+      useLibraryHints: true,
+    })
     editedPhoto.value = {
       ...editedPhoto.value,
       title: aiData.title,
       caption: aiData.caption,
       tags: aiData.tags.join(','),
       semanticDescription: aiData.semanticDescription,
+    }
+    aiInsights.value = {
+      colorTone: aiData.colorTone,
+      mood: aiData.mood,
+      suggestedAlbumSlug: aiData.suggestedAlbumSlug,
     }
     toast.success(t('edit_photo.ai_fill_success'))
   }
@@ -80,6 +102,28 @@ async function generateWithAI() {
   }
   finally {
     isGeneratingAI.value = false
+  }
+}
+
+async function assignSuggestedAlbum() {
+  const slug = aiInsights.value?.suggestedAlbumSlug
+  if (!slug || !editedPhoto.value || assigningAlbum.value)
+    return
+  assigningAlbum.value = true
+  try {
+    await $fetch(`/api/albums/${slug}/photos`, {
+      method: 'POST',
+      body: { photoIds: [editedPhoto.value.id] },
+    })
+    toast.success(t('edit_photo.album_assign_success', { slug }))
+    aiInsights.value = { ...aiInsights.value, suggestedAlbumSlug: undefined }
+  }
+  catch (error: unknown) {
+    console.error(error)
+    toast.error(t('edit_photo.update_failed'))
+  }
+  finally {
+    assigningAlbum.value = false
   }
 }
 
@@ -196,6 +240,31 @@ async function saveChanges() {
         </div>
       </DialogHeader>
       <div class="mx--6 px-6 overflow-y-auto">
+        <div
+          v-if="aiInsights && (aiInsights.colorTone || aiInsights.mood || aiInsights.suggestedAlbumSlug)"
+          class="mb-3 p-2.5 border rounded-lg bg-muted/40 flex flex-wrap gap-2 items-center justify-between"
+        >
+          <div class="text-xs flex flex-wrap gap-2 items-center">
+            <span class="text-muted-foreground">{{ $t('edit_photo.ai_insights') }}:</span>
+            <Badge v-if="aiInsights.colorTone" variant="outline">
+              {{ $t(`color_tone.${aiInsights.colorTone}`) }}
+            </Badge>
+            <Badge v-if="aiInsights.mood" variant="secondary">
+              {{ aiInsights.mood }}
+            </Badge>
+          </div>
+          <ProButton
+            v-if="aiInsights.suggestedAlbumSlug"
+            variant="outline"
+            size="sm"
+            class="text-xs h-7"
+            :loading="assigningAlbum"
+            @click="assignSuggestedAlbum"
+          >
+            <div class="i-lucide-folder-plus mr-1" />
+            <span>{{ $t('edit_photo.assign_album', { slug: aiInsights.suggestedAlbumSlug }) }}</span>
+          </ProButton>
+        </div>
         <section class="mb-4 relative">
           <PhotoItem
             v-if="editedPhoto"

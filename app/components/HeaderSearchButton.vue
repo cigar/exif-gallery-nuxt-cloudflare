@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core'
+import { PHOTO_COLOR_TONES } from '~~/shared/utils/ai-analysis'
 
 const route = useRoute()
 const router = useRouter()
@@ -8,53 +9,100 @@ const open = ref(false)
 
 // 搜索输入（防抖）
 const searchInput = ref('')
-const debouncedSearch = refDebounced(searchInput, 300)
+const debouncedSearch = refDebounced(searchInput, 350)
+const semanticEnabled = ref(false)
+const activeColor = ref('')
 
-// 监听 URL 变化同步到输入框
-watch(() => route.query.search, (value) => {
-  searchInput.value = (value as string) || ''
+// 监听 URL 变化同步到输入框和开关
+watch(() => [route.query.search, route.query.semantic, route.query.color], ([search, semantic, color]) => {
+  searchInput.value = typeof search === 'string' ? search : ''
+  semanticEnabled.value = semantic === '1' || semantic === 'true'
+  activeColor.value = typeof color === 'string' ? color : ''
 }, { immediate: true })
 
-// 监听防抖后的搜索词更新 URL
-watch(debouncedSearch, (value) => {
-  if (value) {
-    router.push({
-      query: { ...route.query, search: value },
-    })
+function updateQuery(next: { search?: string, semantic?: boolean, color?: string }) {
+  const query = { ...route.query }
+
+  const s = (next.search ?? searchInput.value).trim()
+  if (s) {
+    query.search = s
   }
   else {
-    // 清空搜索时移除 search 参数
-    const { search, ...restQuery } = route.query
-    router.push({ query: restQuery })
+    delete query.search
   }
+
+  const sem = next.semantic ?? semanticEnabled.value
+  if (sem && s) {
+    query.semantic = '1'
+  }
+  else {
+    delete query.semantic
+  }
+
+  const col = next.color ?? activeColor.value
+  if (col) {
+    query.color = col
+  }
+  else {
+    delete query.color
+  }
+
+  router.push({ query })
+}
+
+watch(debouncedSearch, (value) => {
+  updateQuery({ search: value })
 })
+
+function toggleSemantic(checked: boolean | 'indeterminate') {
+  const next = checked === true
+  semanticEnabled.value = next
+  updateQuery({ semantic: next })
+}
+
+function toggleColor(tone: string) {
+  const next = activeColor.value === tone ? '' : tone
+  activeColor.value = next
+  updateQuery({ color: next })
+}
 
 function clearSearch() {
   searchInput.value = ''
+  activeColor.value = ''
+  semanticEnabled.value = false
+  updateQuery({ search: '', semantic: false, color: '' })
 }
+
+const hasActiveFilter = computed(() => Boolean(searchInput.value || activeColor.value))
 </script>
 
 <template>
   <Popover v-model:open="open">
     <PopoverTrigger as-child>
-      <TooltipIconButton
-        :label="$t('header.search')"
-        icon="i-lucide-search"
-        variant="ghost"
-        size="icon"
-      />
+      <div class="relative">
+        <TooltipIconButton
+          :label="$t('header.search')"
+          icon="i-lucide-search"
+          variant="ghost"
+          size="icon"
+        />
+        <span
+          v-if="hasActiveFilter"
+          class="rounded-full bg-primary h-2 w-2 pointer-events-none right-1.5 top-1.5 absolute"
+        />
+      </div>
     </PopoverTrigger>
-    <PopoverContent class="op-80 w-96" align="start">
-      <div class="space-y-2">
+    <PopoverContent class="w-96" align="start">
+      <div class="space-y-3">
         <!-- 搜索框 -->
         <div class="flex gap-2 items-center">
           <Input
             v-model="searchInput"
-            :placeholder="$t('search.placeholder')"
+            :placeholder="semanticEnabled ? $t('search.semantic_placeholder') : $t('search.placeholder')"
             class="flex-1"
           />
           <Button
-            v-if="searchInput"
+            v-if="hasActiveFilter"
             variant="ghost"
             size="icon"
             @click="clearSearch"
@@ -63,9 +111,36 @@ function clearSearch() {
           </Button>
         </div>
 
+        <!-- AI 语义搜图开关 -->
+        <label class="text-xs flex gap-2 cursor-pointer select-none items-center">
+          <Checkbox :model-value="semanticEnabled" @update:model-value="toggleSemantic" />
+          <div class="i-lucide-sparkles text-primary size-3.5" />
+          <span class="font-medium">{{ $t('search.semantic_toggle') }}</span>
+        </label>
+
+        <!-- 按色系筛选 -->
+        <div class="space-y-1.5">
+          <div class="text-xs text-muted-foreground">
+            {{ $t('search.color_filter') }}
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="tone in PHOTO_COLOR_TONES"
+              :key="tone.value"
+              type="button"
+              class="text-xs px-2 py-1 border rounded-full flex gap-1.5 transition-colors items-center"
+              :class="activeColor === tone.value ? 'border-primary bg-primary/10 text-primary font-medium' : 'hover:bg-muted'"
+              @click="toggleColor(tone.value)"
+            >
+              <span class="rounded-full shrink-0 h-2.5 w-2.5" :style="{ backgroundColor: tone.swatch }" />
+              <span>{{ $t(`color_tone.${tone.value}`) }}</span>
+            </button>
+          </div>
+        </div>
+
         <!-- 搜索提示 -->
         <p class="text-xs text-muted-foreground">
-          {{ $t('search.hint') }}
+          {{ semanticEnabled ? $t('search.semantic_hint') : $t('search.hint') }}
         </p>
       </div>
     </PopoverContent>

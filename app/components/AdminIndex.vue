@@ -307,9 +307,10 @@ async function confirmBatchAddTags() {
   }
 }
 
-// 批量 AI 识图补全
+// 批量 AI 识图补全 & 全库一键补全弹窗
 const canUseAI = computed(() => Boolean(aiConfig.value.enabled || serverAIStatus.value.configured))
 const batchAIProgress = ref<{ current: number, total: number } | null>(null)
+const backfillDialogOpen = ref(false)
 
 async function batchGenerateAI() {
   if (!loggedIn.value || selectedPhotos.value.length === 0 || batchAIProgress.value)
@@ -337,7 +338,21 @@ async function batchGenerateAI() {
       }
 
       try {
-        const aiData = await getAiImageAnalysisFromUrl(`/photos/${thumbPath}`, !photo.thumbnail)
+        const aiData = await getAiImageAnalysisFromUrl(`/photos/${thumbPath}`, !photo.thumbnail, {
+          exif: {
+            make: photo.make,
+            model: photo.model,
+            lensModel: photo.lensModel,
+            focalLength: photo.focalLength,
+            focalLengthIn35mmFormat: photo.focalLengthIn35mmFormat,
+            fNumber: photo.fNumber,
+            iso: photo.iso,
+            exposureTime: photo.exposureTime,
+            locationName: photo.locationName,
+            takenAt: photo.takenAt,
+          },
+          useLibraryHints: true,
+        })
         const updated = await $fetch<SerializeObject<APIDataPhoto>>(`/api/photos/${photo.id}`, {
           method: 'PUT',
           body: {
@@ -399,6 +414,17 @@ function resetFilters() {
 
         <!-- 右侧动作组 -->
         <div class="flex flex-wrap gap-2 items-center">
+          <Button
+            v-if="canUseAI && !demo"
+            variant="outline"
+            size="sm"
+            :disabled="!loggedIn"
+            @click="backfillDialogOpen = true"
+          >
+            <div class="i-lucide-sparkles text-primary mr-1.5" />
+            <span>{{ $t('admin.backfill_button') }}</span>
+          </Button>
+
           <Button
             :variant="batchMode ? 'secondary' : 'outline'"
             size="sm"
@@ -780,6 +806,12 @@ function resetFilters() {
     <EditPhotoDialog
       v-model:open="editDialogOpen"
       :photo="selectedPhoto"
+    />
+
+    <!-- 全库历史照片一键 AI 补全弹窗 -->
+    <AdminAIBackfillDialog
+      v-model:open="backfillDialogOpen"
+      @completed="refresh()"
     />
 
     <!-- 删除二次确认弹窗 -->

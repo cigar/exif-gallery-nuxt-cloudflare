@@ -1,3 +1,5 @@
+import type { SerializeObject } from 'nitropack'
+
 export function usePhotosInfinite(params?: MaybeRef<{
   orderBy?: string
   order?: string
@@ -5,6 +7,8 @@ export function usePhotosInfinite(params?: MaybeRef<{
   camera?: string
   lens?: string
   search?: string
+  color?: string
+  semantic?: boolean
   includeHidden?: boolean
   hidden?: boolean
   missingMeta?: boolean
@@ -45,16 +49,33 @@ export function usePhotosInfinite(params?: MaybeRef<{
 
     try {
       loading.value = true
-      const response = await $fetch('/api/photos', {
-        params: {
-          ...paramsValue.value,
-          limit,
-          offset: state.value.photos.value.length,
-        },
-      })
+      const currentParams = paramsValue.value
+      if (currentParams?.semantic && currentParams?.search?.trim()) {
+        const response = await $fetch<{
+          data: SerializeObject<APIDataPhoto>[]
+          mode: string
+        }>('/api/ai/search', {
+          method: 'POST',
+          body: {
+            query: currentParams.search.trim(),
+            limit: Math.max(limit, 24),
+          },
+        })
+        state.value.hasMore.value = false
+        state.value.photos.value = response.data.map(deserializePhoto)
+      }
+      else {
+        const response = await $fetch('/api/photos', {
+          params: {
+            ...currentParams,
+            limit,
+            offset: state.value.photos.value.length,
+          },
+        })
 
-      state.value.hasMore.value = response.hasMore
-      state.value.photos.value.push(...response.data.map(deserializePhoto))
+        state.value.hasMore.value = response.hasMore
+        state.value.photos.value.push(...response.data.map(deserializePhoto))
+      }
     }
     catch (err: unknown) {
       console.error(err)

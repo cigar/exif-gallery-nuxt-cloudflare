@@ -133,6 +133,9 @@ edit_photo:
   hide_photo: 隐藏照片（仅后台可见）
   ai_fill: AI 识图补全
   ai_fill_success: AI 已自动补全标题、描述与标签
+  ai_insights: AI 洞察
+  assign_album: 加入推荐相册 ({slug})
+  album_assign_success: 已加入相册 {slug}
   update_success: 照片信息已更新
   update_failed: 更新照片失败
 basic_info:
@@ -215,8 +218,37 @@ admin:
   batch_tag_success: 已为 {count} 张照片追加标签
   batch_ai_success: 已为 {count} 张照片完成 AI 补全
   batch_partial_result: 成功 {success} 张，失败 {failed} 张
+  backfill_button: 一键补全历史
+  backfill_title: 全库历史照片一键 AI 补全
+  backfill_desc: 图库共 {total} 张照片，其中 {missing} 张缺少标题、简介、标签或语义描述。
+  backfill_mode_missing: 仅补全空白字段（推荐）
+  backfill_mode_missing_desc: 保留已有内容，仅处理缺失项（{count} 张）
+  backfill_mode_all: 全库重新生成覆盖
+  backfill_mode_all_desc: 重新分析全部照片并覆盖（{count} 张）
+  backfill_auto_album: 同时按 AI 推荐自动归类到已有相册
+  backfill_progress: 进度 {done}/{total} • 成功 {success} • 失败 {failed}
+  backfill_processing: 正在分析
+  backfill_failed_summary: 有 {count} 张照片补全失败，可一键重试
+  backfill_retry_failed: 重试失败项
+  backfill_pause: 暂停
+  backfill_resume: 继续
+  backfill_stop: 停止
+  backfill_start: 开始补全 ({count} 张)
+  backfill_load_failed: 加载待补全照片列表失败
+color_tone:
+  warm: 暖色
+  golden: 金色日落
+  cool: 冷色
+  blue: 蔚蓝
+  green: 自然绿
+  monochrome: 黑白
+  vivid: 鲜艳
 search:
   placeholder: 搜索标题、描述、地点或标签...
+  semantic_placeholder: 用自然语言搜图（如：雨夜霓虹街头、温暖逆光人像）...
+  semantic_toggle: AI 语义搜图
+  semantic_hint: 基于语义向量理解自然语言画面描述，无需精确关键词
+  color_filter: 按色系筛选
   hint: 支持多关键词搜索，空格分隔（如：Canon sunset）
   no_results: 没有找到匹配的照片
   try_other_keywords: 试试其他关键词吧

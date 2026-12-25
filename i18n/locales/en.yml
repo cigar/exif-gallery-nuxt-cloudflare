@@ -133,6 +133,9 @@ edit_photo:
   hide_photo: Hide photo (admin only)
   ai_fill: AI Auto-Fill
   ai_fill_success: AI generated title, caption, and tags
+  ai_insights: AI Insights
+  assign_album: Add to Suggested Album ({slug})
+  album_assign_success: Added to album {slug}
   update_success: Photo updated successfully
   update_failed: Failed to update photo
 basic_info:
@@ -215,8 +218,37 @@ admin:
   batch_tag_success: Added tags to {count} photos
   batch_ai_success: AI auto-filled {count} photos
   batch_partial_result: '{success} succeeded, {failed} failed'
+  backfill_button: Auto-Fill History
+  backfill_title: One-Click AI Backfill for Historical Photos
+  backfill_desc: '{total} total photos in library, {missing} missing title, caption, tags, or description.'
+  backfill_mode_missing: Fill Missing Fields Only (Recommended)
+  backfill_mode_missing_desc: Keep existing edits, fill blanks ({count} photos)
+  backfill_mode_all: Regenerate All Photos
+  backfill_mode_all_desc: Re-analyze and overwrite all ({count} photos)
+  backfill_auto_album: Also auto-assign to matching existing albums
+  backfill_progress: '{done}/{total} • {success} ok • {failed} failed'
+  backfill_processing: Analyzing
+  backfill_failed_summary: '{count} photos failed to analyze'
+  backfill_retry_failed: Retry Failed
+  backfill_pause: Pause
+  backfill_resume: Resume
+  backfill_stop: Stop
+  backfill_start: Start Backfill ({count})
+  backfill_load_failed: Failed to load photos for AI backfill
+color_tone:
+  warm: Warm
+  golden: Golden Hour
+  cool: Cool
+  blue: Blue
+  green: Green
+  monochrome: Monochrome
+  vivid: Vivid
 search:
   placeholder: Search by title, description, location or tags...
+  semantic_placeholder: Describe a scene (e.g. rainy neon street, warm backlit portrait)...
+  semantic_toggle: AI Semantic Search
+  semantic_hint: Uses embeddings to match natural-language descriptions without exact keywords
+  color_filter: Filter by Color Tone
   hint: Multi-keyword search supported, separate with spaces (e.g. Canon sunset)
   no_results: No photos found
   try_other_keywords: Try other keywords

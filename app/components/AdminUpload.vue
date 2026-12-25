@@ -269,8 +269,28 @@ async function processFileAiDescription(fileEntry: FileEntry, thumbnailFile?: Fi
     const thumbnail = thumbnailFile || fileEntry.compressedFile?.thumbnail
     const hasThumbnail = thumbnail instanceof File
     const fileToAnalyze = hasThumbnail ? thumbnail : fileEntry.file
-    const aiData = await aiLimit(() => getAiImageAnalysis(fileToAnalyze, !hasThumbnail))
-    fileEntry.photo = { ...fileEntry.photo, ...aiData, tags: aiData.tags.join(',') }
+    const aiData = await aiLimit(() => getAiImageAnalysis(fileToAnalyze, !hasThumbnail, {
+      exif: {
+        make: fileEntry.photo.make,
+        model: fileEntry.photo.model,
+        lensModel: fileEntry.photo.lensModel,
+        focalLength: fileEntry.photo.focalLength,
+        focalLengthIn35mmFormat: fileEntry.photo.focalLengthIn35mmFormat,
+        fNumber: fileEntry.photo.fNumber,
+        iso: fileEntry.photo.iso,
+        exposureTime: fileEntry.photo.exposureTime,
+        locationName: fileEntry.photo.locationName,
+        takenAt: fileEntry.photo.takenAt,
+      },
+      useLibraryHints: true,
+    }))
+    fileEntry.photo = {
+      ...fileEntry.photo,
+      title: aiData.title,
+      caption: aiData.caption,
+      semanticDescription: aiData.semanticDescription,
+      tags: aiData.tags.join(','),
+    }
   }
   catch (error: unknown) {
     console.error('Failed to get AI description', error)

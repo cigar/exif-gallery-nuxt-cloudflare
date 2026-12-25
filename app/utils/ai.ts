@@ -1,8 +1,20 @@
-import type { ImageAnalysisResult } from '~~/shared/utils/ai-analysis'
+import type { AlbumSummaryHint, ImageAnalysisResult, PhotoExifContext } from '~~/shared/utils/ai-analysis'
 import { generateText } from 'ai'
-import { base64ToUint8Array, extractDataUrlInfo, parseAiImageAnalysis } from '~~/shared/utils/ai-analysis'
+import {
+  base64ToUint8Array,
+  buildEnhancedAiPrompt,
+  extractDataUrlInfo,
+  parseAiImageAnalysis,
+} from '~~/shared/utils/ai-analysis'
 import { useAIConfig } from '../composables/useAIConfig'
 import { createAIClient } from './aiProviders'
+
+export interface AiAnalysisContext {
+  exif?: PhotoExifContext
+  existingTags?: string[]
+  albums?: AlbumSummaryHint[]
+  useLibraryHints?: boolean
+}
 
 const EMPTY_RESULT: ImageAnalysisResult = {
   title: '',
@@ -11,12 +23,51 @@ const EMPTY_RESULT: ImageAnalysisResult = {
   semanticDescription: '',
 }
 
+let cachedHints: { fetchedAt: number, tags: string[], albums: AlbumSummaryHint[] } | null = null
+const HINTS_TTL_MS = 60_000
+
+async function getLibraryHints(): Promise<{ tags: string[], albums: AlbumSummaryHint[] }> {
+  if (cachedHints && Date.now() - cachedHints.fetchedAt < HINTS_TTL_MS) {
+    return { tags: cachedHints.tags, albums: cachedHints.albums }
+  }
+
+  const [tagsRes, albumsRes] = await Promise.all([
+    $fetch<{ data?: Array<{ name?: string }> }>('/api/tags', { params: { limit: 30 } }).catch(() => null),
+    $fetch<{ data?: Array<{ slug?: string, title?: string, description?: string | null, locationName?: string | null }> }>('/api/albums').catch(() => null),
+  ])
+
+  const tags = (tagsRes?.data || [])
+    .map(t => t.name?.trim() || '')
+    .filter(Boolean)
+
+  const albums: AlbumSummaryHint[] = (albumsRes?.data || [])
+    .filter(a => Boolean(a.slug && a.title))
+    .map(a => ({
+      slug: a.slug!,
+      title: a.title!,
+      description: a.description ?? null,
+      locationName: a.locationName ?? null,
+    }))
+
+  cachedHints = {
+    fetchedAt: Date.now(),
+    tags,
+    albums,
+  }
+
+  return { tags, albums }
+}
+
 /**
  * 获取 AI 图片分析
  * 优先使用浏览器本地配置的供应商 API Key；
- * 如果本地未配置 API Key 且服务端环境变量已配置 Gemini，则自动通过服务端代理调用。
+ * 如果本地未配置 API Key 且服务端环境变量 / Workers AI 已配置，则自动通过服务端代理调用。
  */
-export async function getAiImageAnalysis(imageFile: File, compress = true): Promise<ImageAnalysisResult> {
+export async function getAiImageAnalysis(
+  imageFile: File,
+  compress = true,
+  context?: AiAnalysisContext,
+): Promise<ImageAnalysisResult> {
   const { config, selectedProvider, fetchServerAIStatus } = useAIConfig()
 
   if (!config.value.enabled) {
@@ -25,12 +76,29 @@ export async function getAiImageAnalysis(imageFile: File, compress = true): Prom
   }
 
   const { t } = useNuxtApp().$i18n
-  const AI_IMAGE_PROMPT = `${t('ai.question')}\n`
+  const basePrompt = `${t('ai.question')}\n`
     + `- ${t('ai.title')}\n`
     + `- ${t('ai.caption')}\n`
     + `- ${t('ai.tags')}\n`
-    + `- ${t('ai.semantic')}\n\n`
-    + '请严格按照以下JSON格式返回结果：{"title": "", "caption": "", "tags": [], "semanticDescription": ""}'
+    + `- ${t('ai.semantic')}`
+
+  let existingTags = context?.existingTags
+  let albums = context?.albums
+
+  if (context?.useLibraryHints !== false && (!existingTags || !albums)) {
+    const hints = await getLibraryHints()
+    if (!existingTags)
+      existingTags = hints.tags
+    if (!albums)
+      albums = hints.albums
+  }
+
+  const AI_IMAGE_PROMPT = buildEnhancedAiPrompt({
+    basePrompt,
+    exif: context?.exif,
+    existingTags,
+    albums,
+  })
 
   const dataUrl = await getCompressedImageBase64(imageFile, compress)
   const { base64, mediaType } = extractDataUrlInfo(dataUrl, imageFile.type || 'image/jpeg')
@@ -69,7 +137,7 @@ export async function getAiImageAnalysis(imageFile: File, compress = true): Prom
     }
   }
 
-  // 2. 本地未配置 API Key 时，回退到服务端环境变量配置的 Gemini
+  // 2. 本地未配置 API Key 时，回退到服务端环境变量 / Workers AI
   const serverStatus = await fetchServerAIStatus()
   if (serverStatus.configured) {
     try {
@@ -88,14 +156,18 @@ export async function getAiImageAnalysis(imageFile: File, compress = true): Prom
     }
   }
 
-  throw new Error('AI secret key is missing. Please provide it in the settings or configure NUXT_GEMINI_API_KEY on the server.')
+  throw new Error('AI secret key is missing. Please provide it in the settings or configure server AI.')
 }
 
 /**
  * 通过已上传图片的 URL（如 `/photos/xxx`）调用 AI 分析
- * 用于后台编辑弹窗单张补全与批量补全历史照片
+ * 用于后台编辑弹窗单张补全与全库/批量补全历史照片
  */
-export async function getAiImageAnalysisFromUrl(imageUrl: string, compress = false): Promise<ImageAnalysisResult> {
+export async function getAiImageAnalysisFromUrl(
+  imageUrl: string,
+  compress = false,
+  context?: AiAnalysisContext,
+): Promise<ImageAnalysisResult> {
   const response = await fetch(imageUrl)
   if (!response.ok) {
     throw new Error(`Failed to load image for AI analysis (${response.status})`)
@@ -103,5 +175,5 @@ export async function getAiImageAnalysisFromUrl(imageUrl: string, compress = fal
   const blob = await response.blob()
   const mimeType = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg'
   const file = new File([blob], 'photo.jpg', { type: mimeType })
-  return getAiImageAnalysis(file, compress)
+  return getAiImageAnalysis(file, compress, context)
 }
