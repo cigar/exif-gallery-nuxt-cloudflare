@@ -13,7 +13,7 @@ onPrehydrate(() => {
 })
 
 const config = useRuntimeConfig()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const title = config.public.title || t('title')
 const description = config.public.description || t('description')
 
@@ -26,9 +26,10 @@ useHead({
   ],
   link: [
     { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+    { rel: 'alternate', type: 'application/rss+xml', title: `${title} RSS`, href: '/rss.xml' },
   ],
   htmlAttrs: {
-    lang: 'en',
+    lang: () => locale.value,
   },
   bodyAttrs: {
     class: 'font-sans',
@@ -41,7 +42,6 @@ useSeoMeta({
   description,
   ogDescription: description,
   ogSiteName: title,
-  ogImage: 'https://photo.wiidede.space/exif-gallery-nuxt.jpg',
   twitterCard: 'summary_large_image',
 })
 </script>

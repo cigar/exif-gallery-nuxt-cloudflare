@@ -65,9 +65,12 @@ watch(() => route.name, (routeName) => {
       </TooltipIconButton>
     </nav>
     <nav class="flex items-center">
-      <NuxtLinkLocale to="https://github.com/wiidede/exif-gallery-nuxt" target="_blank">
+      <a href="/rss.xml" target="_blank" rel="noopener noreferrer">
+        <TooltipIconButton :label="$t('header.rss')" icon="i-lucide-rss op-50" variant="ghost" size="icon" />
+      </a>
+      <a href="https://github.com/cigar/exif-gallery-nuxt-cloudflare" target="_blank" rel="noopener noreferrer">
         <TooltipIconButton :label="$t('header.github')" icon="i-lucide-github op-50" variant="ghost" size="icon" />
-      </NuxtLinkLocale>
+      </a>
       <NuxtLinkLocale v-if="showAdmin" to="/admin">
         <TooltipIconButton :label="$t('header.admin')" icon="i-lucide-server-cog op-50" variant="ghost" size="icon" />
       </NuxtLinkLocale>

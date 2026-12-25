@@ -28,6 +28,25 @@ const { loggedIn } = useUserSession()
 
 const { photo } = usePhoto(id)
 
+const reqUrl = useRequestURL()
+const photoOgImage = computed(() => {
+  const p = photo.value
+  if (!p)
+    return undefined
+  const path = p.webp || p.jpeg || p.thumbnail || p.avif
+  return path ? `${reqUrl.origin}/photos/${path}` : undefined
+})
+
+useSeoMeta({
+  title: () => photo.value?.title || photo.value?.fileName || 'Photo',
+  ogTitle: () => photo.value?.title || photo.value?.fileName || 'Photo',
+  description: () => photo.value?.caption || photo.value?.semanticDescription || '',
+  ogDescription: () => photo.value?.caption || photo.value?.semanticDescription || '',
+  ogImage: () => photoOgImage.value,
+  twitterImage: () => photoOgImage.value,
+  twitterCard: 'summary_large_image',
+})
+
 const pStore = usePhotosStore()
 const photosStore = pStore.photosStore
 

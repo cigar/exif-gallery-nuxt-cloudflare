@@ -15,41 +15,72 @@ interface SerializedAlbum {
   durationDays: number | null
   distanceKm: number | null
   sortOrder: number
+  isPublic: boolean
+  coverPhotoId: string | null
   albums: SerializedAlbum[]
   cover: ReturnType<typeof photoCover>
 }
 
 export default eventHandler(async (event) => {
-  setGalleryPhotosCacheHeaders(event)
   const query = getQuery(event)
+  const wantsAll = query.includeAll === 'true'
+  let isAdmin = false
+  if (wantsAll) {
+    const session = await getUserSession(event)
+    isAdmin = Boolean(session?.user)
+  }
+
+  if (isAdmin && wantsAll) {
+    setHeader(event, 'Cache-Control', 'private, no-store')
+  }
+  else {
+    setGalleryPhotosCacheHeaders(event)
+  }
+
   const limit = Math.min(Math.max(Number(query.limit) || 100, 1), 200)
+  const rootCondition = isAdmin && wantsAll
+    ? isNull(schema.album.parentId)
+    : and(eq(schema.album.isPublic, true), isNull(schema.album.parentId))
+
   const roots = await db.select({ album: schema.album })
     .from(schema.album)
-    .where(and(eq(schema.album.isPublic, true), isNull(schema.album.parentId)))
+    .where(rootCondition)
     .orderBy(asc(schema.album.sortOrder), asc(schema.album.title))
     .limit(limit)
 
   const data = []
   for (const { album: root } of roots) {
+    const childCondition = isAdmin && wantsAll
+      ? eq(schema.album.parentId, root.id)
+      : and(eq(schema.album.parentId, root.id), eq(schema.album.isPublic, true))
+
     const children = query.include === 'none'
       ? []
-      : (await db.select({ album: schema.album }).from(schema.album).where(and(eq(schema.album.parentId, root.id), eq(schema.album.isPublic, true))).orderBy(asc(schema.album.sortOrder), asc(schema.album.title)))
+      : (await db.select({ album: schema.album }).from(schema.album).where(childCondition).orderBy(asc(schema.album.sortOrder), asc(schema.album.title)))
           .map((row: { album: AlbumRow }) => row.album)
-    const serialized = await serializeAlbum(root, children)
-    if (serialized.photoCount > 0 || serialized.albums.length > 0)
+    const serialized = await serializeAlbum(root, children, isAdmin && wantsAll)
+    if ((isAdmin && wantsAll) || serialized.photoCount > 0 || serialized.albums.length > 0)
       data.push(serialized)
   }
 
   return { data, collections: data, meta: { total: data.length, hasMore: false, nextCursor: null } }
 })
 
-async function serializeAlbum(album: AlbumRow, children: AlbumRow[]): Promise<SerializedAlbum> {
-  const photoRows = await db.select({ count: count() }).from(schema.albumPhoto).innerJoin(schema.photo, eq(schema.albumPhoto.photoId, schema.photo.id)).where(and(eq(schema.albumPhoto.albumId, album.id), eq(schema.photo.hidden, false)))
+async function serializeAlbum(album: AlbumRow, children: AlbumRow[], includeHidden = false): Promise<SerializedAlbum> {
+  const photoWhere = includeHidden
+    ? eq(schema.albumPhoto.albumId, album.id)
+    : and(eq(schema.albumPhoto.albumId, album.id), eq(schema.photo.hidden, false))
+
+  const photoRows = await db.select({ count: count() }).from(schema.albumPhoto).innerJoin(schema.photo, eq(schema.albumPhoto.photoId, schema.photo.id)).where(photoWhere)
   const childData = []
-  for (const child of children) childData.push(await serializeAlbum(child, []))
+  for (const child of children) childData.push(await serializeAlbum(child, [], includeHidden))
   const cover = album.coverPhotoId
-    ? await db.query.photo.findFirst({ where: and(eq(schema.photo.id, album.coverPhotoId), eq(schema.photo.hidden, false)) })
-    : await db.select({ photo: schema.photo }).from(schema.albumPhoto).innerJoin(schema.photo, eq(schema.albumPhoto.photoId, schema.photo.id)).where(and(eq(schema.albumPhoto.albumId, album.id), eq(schema.photo.hidden, false))).orderBy(asc(schema.albumPhoto.sortOrder)).limit(1).then((rows: Array<{ photo: PhotoRow }>) => rows[0]?.photo)
+    ? await db.query.photo.findFirst({
+        where: includeHidden
+          ? eq(schema.photo.id, album.coverPhotoId)
+          : and(eq(schema.photo.id, album.coverPhotoId), eq(schema.photo.hidden, false)),
+      })
+    : await db.select({ photo: schema.photo }).from(schema.albumPhoto).innerJoin(schema.photo, eq(schema.albumPhoto.photoId, schema.photo.id)).where(photoWhere).orderBy(asc(schema.albumPhoto.sortOrder)).limit(1).then((rows: Array<{ photo: PhotoRow }>) => rows[0]?.photo)
   return {
     id: album.id,
     slug: album.slug,
@@ -61,6 +92,8 @@ async function serializeAlbum(album: AlbumRow, children: AlbumRow[]): Promise<Se
     durationDays: album.durationDays,
     distanceKm: album.distanceKm,
     sortOrder: album.sortOrder,
+    isPublic: album.isPublic,
+    coverPhotoId: album.coverPhotoId,
     albums: childData,
     cover: cover ? photoCover(cover) : null,
   }

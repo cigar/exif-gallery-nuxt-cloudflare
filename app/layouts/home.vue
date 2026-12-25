@@ -13,6 +13,16 @@ const links = computed(() => [
     to: localePath('/grid'),
     tooltip: t('header.grid_view'),
   },
+  {
+    icon: 'i-lucide-images',
+    to: localePath('/albums'),
+    tooltip: t('header.albums'),
+  },
+  {
+    icon: 'i-lucide-bar-chart-3',
+    to: localePath('/insights'),
+    tooltip: t('header.insights'),
+  },
 ])
 </script>
 

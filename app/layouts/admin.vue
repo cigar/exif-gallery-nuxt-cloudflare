@@ -11,6 +11,10 @@ const links = computed(() => [{
   to: localePath('/admin/tags'),
   tooltip: t('header.admin_tags'),
 }, {
+  icon: 'i-lucide-images',
+  to: localePath('/admin/albums'),
+  tooltip: t('header.admin_albums'),
+}, {
   icon: 'i-lucide-upload',
   to: localePath('/admin/upload'),
   tooltip: t('header.admin_upload'),

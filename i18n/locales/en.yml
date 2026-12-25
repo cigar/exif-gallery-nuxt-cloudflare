@@ -25,13 +25,17 @@ slideshow:
   keep_awake: Keep screen awake
 header:
   github: View project on GitHub
+  rss: RSS Feed
   admin: Admin Panel
   admin_dashboard: Admin Dashboard
   admin_tags: Tags
+  admin_albums: Albums
   admin_upload: Upload Photos
   admin_config: Configuration
   gallery_view: Gallery View
   grid_view: Grid View
+  albums: Albums
+  insights: Insights & Map
   theme: Customize Theme
   logout: Logout
   sort: Sort Photos
@@ -301,6 +305,55 @@ shortcuts:
   save_edit: Save edit dialog
   shift_select: Range select in batch mode
   exit_batch: Exit batch edit mode
+albums:
+  public_title: Albums
+  public_desc: Curated photo series and travel collections
+  admin_title: Album Management
+  admin_desc: '{count} albums total. Create, edit, pick cover photos, and manage album membership.'
+  create: New Album
+  edit: Edit Album
+  manage_photos: Manage Photos
+  manage_photos_desc: Pick a cover photo or remove photos from this album (photos themselves are kept).
+  photo_count: '{count} photos'
+  private_badge: Private
+  set_cover: Set Cover
+  is_cover: Cover
+  remove_photo: Remove from album
+  field_title: Title
+  field_title_placeholder: e.g. Autumn in Kyoto
+  field_slug: URL Slug (auto-generated if blank)
+  field_slug_placeholder: e.g. kyoto-autumn
+  field_subhead: Subtitle
+  field_location: Location
+  field_description: Description
+  field_public: Public (visible in gallery)
+  back_to_albums: Back to Albums
+  empty_public: No public albums yet
+  empty_admin: No albums yet. Create your first album to get started.
+  no_photos_in_album: No photos in this album yet. Assign photos via Admin Batch Edit or AI suggestions.
+  not_found: Album not found
+  load_failed: Failed to load albums
+  create_success: Album created
+  update_success: Album updated
+  delete_success: Album deleted
+  cover_updated: Album cover updated
+  photo_removed: Removed from album
+  delete_confirm_title: Delete album?
+  delete_confirm_desc: Delete album "{title}"? Photos inside will not be deleted.
+insights:
+  title: Insights & Footprints
+  desc: Gear breakdown, focal length distribution, shooting cadence, and photo locations
+  total_photos: Public Photos
+  geotagged_photos: Geotagged
+  cameras_used: Cameras
+  lenses_used: Lenses
+  footprint_map: Photo Footprint Map
+  footprint_count: '{count} geotagged locations'
+  top_cameras: Top Cameras
+  top_lenses: Top Lenses
+  focal_distribution: Focal Length Distribution
+  monthly_activity: Monthly Activity (Last 12 Months)
+  no_data: Not enough EXIF data yet
 color_tone:
   warm: Warm
   golden: Golden Hour

@@ -25,13 +25,17 @@ slideshow:
   keep_awake: 保持屏幕唤醒
 header:
   github: 在 GitHub 上查看项目
+  rss: RSS 订阅
   admin: 管理面板
   admin_dashboard: 管理仪表盘
   admin_tags: 标签管理
+  admin_albums: 相册管理
   admin_upload: 上传照片
   admin_config: 系统配置与状态
   gallery_view: 画廊视图
   grid_view: 网格视图
+  albums: 影集相册
+  insights: 统计与足迹
   theme: 自定义主题
   logout: 退出登录
   sort: 排序照片
@@ -301,6 +305,55 @@ shortcuts:
   save_edit: 保存编辑弹窗
   shift_select: 批量模式下范围连选
   exit_batch: 退出批量编辑模式
+albums:
+  public_title: 影集相册
+  public_desc: 按主题与旅程整理的照片合集
+  admin_title: 相册管理
+  admin_desc: 共 {count} 个相册，支持创建、编辑、设置封面与管理照片归属
+  create: 新建相册
+  edit: 编辑相册
+  manage_photos: 管理照片
+  manage_photos_desc: 为相册设置封面图，或将照片移出相册（不会删除照片本身）
+  photo_count: '{count} 张照片'
+  private_badge: 私密
+  set_cover: 设为封面
+  is_cover: 当前封面
+  remove_photo: 移出相册
+  field_title: 相册标题
+  field_title_placeholder: 例如：川西秋色
+  field_slug: URL 标识（留空自动生成）
+  field_slug_placeholder: 例如：sichuan-autumn
+  field_subhead: 副标题
+  field_location: 地点
+  field_description: 简介
+  field_public: 公开展示（取消勾选则仅后台可见）
+  back_to_albums: 返回影集列表
+  empty_public: 暂无公开影集
+  empty_admin: 还没有创建相册，点击右上角新建第一个相册
+  no_photos_in_album: 该相册暂未添加照片，可在照片管理页使用批量入册或 AI 推荐加入
+  not_found: 未找到该相册
+  load_failed: 加载相册失败
+  create_success: 相册已创建
+  update_success: 相册已更新
+  delete_success: 相册已删除
+  cover_updated: 封面已更新
+  photo_removed: 已移出相册
+  delete_confirm_title: 确认删除相册？
+  delete_confirm_desc: 将删除相册「{title}」，相册内的照片不会被删除。
+insights:
+  title: 拍摄统计与足迹
+  desc: 器材使用偏好、焦段分布、拍摄趋势与地理足迹一览
+  total_photos: 公开照片
+  geotagged_photos: 带定位足迹
+  cameras_used: 使用机身
+  lenses_used: 使用镜头
+  footprint_map: 拍摄足迹地图
+  footprint_count: 共 {count} 个带 GPS 坐标的拍摄点
+  top_cameras: 常用机身
+  top_lenses: 常用镜头
+  focal_distribution: 焦段分布
+  monthly_activity: 近 12 个月拍摄频次
+  no_data: 暂无足够 EXIF 数据
 color_tone:
   warm: 暖色
   golden: 金色日落
