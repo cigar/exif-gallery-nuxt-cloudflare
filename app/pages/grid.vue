@@ -64,7 +64,7 @@ setupNavigation()
           <NuxtLinkLocale :to="`/p/${photo.id}`">
             <TooltipIconButton
               :label="$t('button.view_photo')"
-              icon="i-lucide-image-upscale text-muted-foreground"
+              icon="i-lucide-maximize-2 text-muted-foreground"
               variant="ghost"
               size="icon"
               @click="currentPhoto = photo.id"

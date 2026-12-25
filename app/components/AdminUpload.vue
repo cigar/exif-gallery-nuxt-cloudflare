@@ -382,7 +382,7 @@ function closeFile(id: number) {
             :disabled="uploadingCount > 0"
             @click="clearQueue"
           >
-            <div class="i-lucide-trash-2 mr-1" />
+            <div class="i-lucide-list-x mr-1" />
             <span>{{ $t('upload_photo.clear_queue') }}</span>
           </Button>
           <ProButton

@@ -867,7 +867,7 @@ function resetFilters() {
             @click="toggleVisibility(photo)"
           />
           <TooltipIconButton
-            icon="i-lucide-edit"
+            icon="i-lucide-pencil"
             :label="$t('ai_config.edit')"
             variant="ghost"
             size="icon"
@@ -947,7 +947,7 @@ function resetFilters() {
               :title="$t('ai_config.edit')"
               @click.stop="openEditDialog(photo)"
             >
-              <div class="i-lucide-edit size-3.5" />
+              <div class="i-lucide-pencil size-3.5" />
             </Button>
             <ProButton
               :loading="deletingPhoto === photo.id"

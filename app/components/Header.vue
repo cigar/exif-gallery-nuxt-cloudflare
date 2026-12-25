@@ -77,13 +77,13 @@ watch(() => route.name, (routeName) => {
         <TooltipIconButton :label="$t('header.github')" icon="i-lucide-github op-50" variant="ghost" size="icon" />
       </a>
       <NuxtLinkLocale v-if="showAdmin" to="/admin">
-        <TooltipIconButton :label="$t('header.admin')" icon="i-lucide-server-cog op-50" variant="ghost" size="icon" />
+        <TooltipIconButton :label="$t('header.admin')" icon="i-lucide-layout-dashboard op-50" variant="ghost" size="icon" />
       </NuxtLinkLocale>
       <TooltipIconButton
         v-if="showLogout && loggedIn"
         :loading="disconnect"
         :label="$t('header.logout')"
-        icon="i-lucide-power text-destructive"
+        icon="i-lucide-log-out text-destructive"
         variant="ghost"
         size="icon"
         @click="clearSession()"

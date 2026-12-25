@@ -213,7 +213,7 @@ onBeforeUnmount(() => {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="w-48">
         <DropdownMenuItem @click="editOpen = true">
-          <div class="i-lucide-edit mr-2 size-4" />
+          <div class="i-lucide-pencil mr-2 size-4" />
           <span class="flex-1">{{ $t('button.edit') }}</span>
           <span v-if="enableShortcuts" class="text-xs text-muted-foreground font-mono">E</span>
         </DropdownMenuItem>

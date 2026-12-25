@@ -44,7 +44,7 @@ const { orderBy, order, setSort } = usePhotoSort()
         <DropdownMenuRadioItem value="takenAt" class="flex gap-2">
           <div class="flex gap-1 w-full items-center justify-between">
             <span>{{ $t('sort.taken_at') }}</span>
-            <div class="i-lucide-aperture op-50" />
+            <div class="i-lucide-calendar op-50" />
           </div>
         </DropdownMenuRadioItem>
         <DropdownMenuRadioItem value="createdAt" class="flex gap-2">

@@ -14,7 +14,7 @@ const links = computed(() => [
     tooltip: t('header.grid_view'),
   },
   {
-    icon: 'i-lucide-images',
+    icon: 'i-lucide-book-image',
     to: localePath('/albums'),
     tooltip: t('header.albums'),
   },
