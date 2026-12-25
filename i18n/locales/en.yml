@@ -161,10 +161,12 @@ edit_photo:
 basic_info:
   title: Basic Information
   photo_title: Title
-  description: Description
+  description: Caption
+  description_hint: Shown on photo cards & detail page
   tags: Tags
   tags_placeholder: Add tags(↩︎)
   semantic_description: Semantic Description
+  semantic_description_hint: For SEO Alt & AI search
 camera_lens:
   title: Camera & Lens
   camera_make: Camera Make

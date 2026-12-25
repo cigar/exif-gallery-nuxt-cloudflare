@@ -161,10 +161,12 @@ edit_photo:
 basic_info:
   title: 基本信息
   photo_title: 标题
-  description: 描述
+  description: 配文
+  description_hint: 展示在照片卡片与详情页
   tags: 标签
   tags_placeholder: 添加标签(↩︎)
   semantic_description: 语义描述
+  semantic_description_hint: 供 SEO Alt 与 AI 搜图
 camera_lens:
   title: 相机镜头
   camera_make: 相机品牌

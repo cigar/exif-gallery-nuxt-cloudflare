@@ -35,9 +35,10 @@ const isGeneratingAI = ref(false)
 const aiInsights = ref<{ colorTone?: string, mood?: string, suggestedAlbumSlug?: string } | null>(null)
 const assigningAlbum = ref(false)
 
-// 可折叠低频区块状态（默认折叠，消除空 EXIF 输入框的视觉噪音）
+// 可折叠低频区块状态（默认折叠，消除低频输入框的视觉噪音）
 const exifOpen = ref(false)
 const gpsOpen = ref(false)
+const semanticOpen = ref(false)
 
 // 常用标签快速点选
 const popularTags = ref<string[]>([])
@@ -538,15 +539,17 @@ async function saveChanges(advanceNext = false) {
         <div class="p-4 flex flex-col gap-5 sm:p-5 lg:overflow-y-auto">
           <!-- 1. 核心内容（始终展开） -->
           <div class="flex flex-col gap-3.5">
-            <div class="gap-3 grid grid-cols-1 sm:grid-cols-2">
-              <div class="flex flex-col gap-1.5">
-                <Label class="text-xs text-muted-foreground font-medium">{{ $t('basic_info.photo_title') }}</Label>
-                <Input v-model="editedPhoto.title" :placeholder="$t('upload_photo.untitled')" />
-              </div>
-              <div class="flex flex-col gap-1.5">
+            <div class="flex flex-col gap-1.5">
+              <Label class="text-xs text-muted-foreground font-medium">{{ $t('basic_info.photo_title') }}</Label>
+              <Input v-model="editedPhoto.title" :placeholder="$t('upload_photo.untitled')" />
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <div class="flex gap-2 items-center justify-between">
                 <Label class="text-xs text-muted-foreground font-medium">{{ $t('basic_info.description') }}</Label>
-                <Input v-model="editedPhoto.caption" />
+                <span class="text-[11px] text-muted-foreground/80">{{ $t('basic_info.description_hint') }}</span>
               </div>
+              <Input v-model="editedPhoto.caption" :placeholder="$t('basic_info.description_hint')" />
             </div>
 
             <!-- 标签 + 常用标签一键点选 -->
@@ -574,11 +577,25 @@ async function saveChanges(advanceNext = false) {
               </div>
             </div>
 
-            <!-- 语义描述 -->
-            <div class="flex flex-col gap-1.5">
-              <Label class="text-xs text-muted-foreground font-medium">{{ $t('basic_info.semantic_description') }}</Label>
-              <Textarea v-model="editedPhoto.semanticDescription" class="min-h-20 resize-y" />
-            </div>
+            <!-- 语义描述（默认折叠，供 SEO Alt 与 AI 语义搜图使用） -->
+            <Collapsible v-model:open="semanticOpen" class="pt-1">
+              <CollapsibleTrigger as-child>
+                <button
+                  type="button"
+                  class="text-xs text-muted-foreground flex gap-1.5 w-full items-center hover:text-foreground"
+                >
+                  <div :class="semanticOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'" class="shrink-0 size-3.5" />
+                  <span class="font-medium shrink-0">{{ $t('basic_info.semantic_description') }}</span>
+                  <span class="text-[11px] opacity-75 shrink-0">({{ $t('basic_info.semantic_description_hint') }})</span>
+                  <span v-if="!semanticOpen && editedPhoto.semanticDescription?.trim()" class="text-[11px] text-muted-foreground/80 ml-auto max-w-48 truncate">
+                    {{ editedPhoto.semanticDescription }}
+                  </span>
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent class="pt-2">
+                <Textarea v-model="editedPhoto.semanticDescription" class="min-h-20 resize-y" />
+              </CollapsibleContent>
+            </Collapsible>
           </div>
 
           <!-- 2. 时间与地点（常用直接可见，经纬度折叠） -->
