@@ -37,7 +37,7 @@ watch(() => route.name, (routeName) => {
 
 <template>
   <header
-    class="px-3 border-b border-dashed bg-background/80 flex h-12 w-full transition-transform duration-300 items-center top-0 justify-between z-50 backdrop-blur sm:px-4"
+    class="px-3 border-b border-border/40 bg-background/85 flex h-12 w-full transition-transform duration-300 items-center top-0 justify-between z-50 backdrop-blur-md sm:px-4"
     :class="fullscreen ? (idle ? 'fixed -translate-y-full op-0 pointer-events-none' : 'fixed translate-y-0 op-100') : 'sticky'"
   >
     <!-- 左侧：Logo + 标题 + 搜索 -->

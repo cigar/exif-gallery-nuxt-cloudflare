@@ -1,4 +1,4 @@
-title: Exif Gallery
+title: Ciga photo gallery
 description: A full-stack photo album solution that integrates AI intelligent processing, browser image compression, and other functions
 no_photos: No Photos
 go_to_admin: Go To Admin Panel
@@ -32,8 +32,8 @@ header:
   admin_albums: Albums
   admin_upload: Upload Photos
   admin_config: Configuration
-  gallery_view: Gallery View
-  grid_view: Grid View
+  gallery_view: Photos
+  grid_view: Feed View
   albums: Albums
   insights: Insights & Map
   theme: Customize Theme

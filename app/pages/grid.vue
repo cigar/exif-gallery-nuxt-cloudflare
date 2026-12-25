@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { cn } from '~/lib/utils'
-
 definePageMeta({
   layout: 'home',
 })
 
-const currentPhoto = useState<string>('currentPhoto', () => ref(''))
-const isDrawerOpen = ref(false)
+const currentPhoto = useState<string>('currentPhoto', () => '')
+
 const route = useRoute()
+const { loggedIn } = useUserSession()
 const { orderBy, order } = usePhotoSort()
 
-const LIMIT = 36
+const LIMIT = 6
 const params = computed(() => ({
   orderBy: orderBy.value,
   order: order.value,
@@ -19,99 +18,76 @@ const params = computed(() => ({
   favorite: route.query.favorite === '1' || route.query.favorite === 'true',
   semantic: route.query.semantic === '1' || route.query.semantic === 'true',
 }))
+
 const { photos, hasMore, loadMore, loading } = usePhotosInfinite(params, LIMIT)
 
-// SSR 初始加载
-const { data: initPhotos } = await useFetch('/api/photos', {
-  params: {
-    ...params.value,
-    limit: LIMIT,
-    offset: 0,
-  },
-})
-if (initPhotos.value) {
-  hasMore.value = initPhotos.value.hasMore
-  photos.value = initPhotos.value.data.map(deserializePhoto)
+if (!params.value.semantic) {
+  const { data: initPhotos } = await useFetch('/api/photos', {
+    params: {
+      ...params.value,
+      limit: LIMIT,
+      offset: 0,
+    },
+  })
+  if (initPhotos.value) {
+    hasMore.value = initPhotos.value.hasMore
+    photos.value = initPhotos.value.data.map(deserializePhoto)
+  }
 }
 
-useInfiniteScroll(window, loadMore, { distance: 240, canLoadMore: () => hasMore.value })
+onMounted(() => {
+  if (params.value.semantic && photos.value.length === 0) {
+    loadMore()
+  }
+})
 
-// 设置导航上下文
+useInfiniteScroll(window, loadMore, { distance: 320, canLoadMore: () => hasMore.value })
+
 const { setupNavigation } = useNavigationSetup('grid', params.value, photos, hasMore, LIMIT)
 setupNavigation()
-
-function getPhotoThumbnail(photo: IPhoto) {
-  const path = photo.thumbnail || photo.jpeg || photo.webp || photo.avif
-  if (!path)
-    throw new Error('Photo has no Image File')
-  return path
-}
 </script>
 
 <template>
-  <section class="p-3 flex flex-col gap-3 relative sm:p-4 sm:gap-4">
-    <div class="flex items-center justify-end md:hidden">
-      <Button
-        size="sm"
-        variant="outline"
-        class="gap-1.5 h-8"
-        @click="isDrawerOpen = !isDrawerOpen"
+  <section class="p-4 relative">
+    <div class="flex flex-col gap-6 xl:px-20">
+      <PhotoItem
+        v-for="(photo, index) in photos"
+        :key="photo.id"
+        :photo="photo"
+        :logged-in="loggedIn"
+        :image-class="{ 'current-image': currentPhoto === photo.id }"
+        :priority="index === 0"
+        editable
+        @deleted="photos = photos.filter(p => p.id !== $event)"
       >
-        <div class="i-lucide-tags size-4" />
-        <span class="text-xs">{{ $t('basic_info.tags') }}</span>
-      </Button>
-    </div>
-    <div
-      v-if="isDrawerOpen"
-      class="bg-black/40 inset-0 fixed z-30 backdrop-blur-[1px] md:hidden"
-      @click="isDrawerOpen = false"
-    />
-    <div class="flex gap-4 md:gap-8">
-      <div class="flex-auto gap-1.5 grid grid-cols-2 h-min z-0 sm:gap-2 2xl:grid-cols-8 lg:grid-cols-5 md:grid-cols-4 sm:grid-cols-3 xl:grid-cols-6">
-        <PhotoItemCard
-          v-for="photo in photos"
-          :key="photo.id"
-          :photo="photo"
-          :translate-z="66"
-          :image-class="{ 'current-image': currentPhoto === photo.id }"
-        >
-          <NuxtLinkLocale
-            :to="`/p/${photo.id}`"
-          >
-            <img
-              v-if="photo"
-              :src="`/photos/${getPhotoThumbnail(photo)}`"
-              :class="{ 'current-image': currentPhoto === photo.id }"
-              class="rounded-lg w-full aspect-[4/3] object-cover"
-              :alt="photo.semanticDescription || photo.caption || photo.title"
+        <template #action-button>
+          <NuxtLinkLocale :to="`/p/${photo.id}`">
+            <TooltipIconButton
+              :label="$t('button.view_photo')"
+              icon="i-lucide-image-upscale text-muted-foreground"
+              variant="ghost"
+              size="icon"
               @click="currentPhoto = photo.id"
-            >
+            />
           </NuxtLinkLocale>
-        </PhotoItemCard>
-        <template v-if="loading">
-          <Skeleton
-            v-for="i in LIMIT"
-            :key="i"
-            class="rounded-lg w-full aspect-[4/3]"
-          />
         </template>
-      </div>
-      <div class="flex-shrink-0 h-min right-3 top-16 fixed md:pointer-events-auto lt-md:pointer-events-none md:top-16 md:sticky lt-md:z-40">
-        <ScrollAreaDynamic
-          class="rounded-md bg-card flex max-h-[calc(100dvh-9rem)] max-w-[80vw] transition-transform duration-300 ease-in-out lt-md:p-4 md:bg-background md:max-h-[calc(100dvh-5rem)] md:max-w-none"
-          :class="cn(
-            'lt-md:translate-x-[calc(100%_+_4rem)] md:shadow-none',
-            { 'lt-md:translate-x-0 lt-md:shadow-lg lt-md:border border-input lt-md:pointer-events-auto': isDrawerOpen },
-          )"
-        >
-          <Tags />
-        </ScrollAreaDynamic>
-      </div>
+      </PhotoItem>
+
+      <template v-if="loading">
+        <div v-for="i in LIMIT" :key="i" class="flex gap-1 lt-md:flex-col lg:gap-8 md:gap-4">
+          <Skeleton class="rounded-lg w-full aspect-[4/3] md:flex-[2] xl:flex-[3]" />
+          <div class="flex flex-col gap-2 md:flex-[1]">
+            <Skeleton class="rounded h-6 w-1/2" />
+            <Skeleton class="rounded h-4 w-3/4" />
+          </div>
+        </div>
+      </template>
     </div>
-    <div v-if="!loading && !photos?.length" class="m-auto p4 flex flex-col gap4 h-66vh items-center justify-center">
+
+    <div v-if="!loading && !photos?.length" class="m-auto p-6 text-center flex flex-col gap-3 h-[60dvh] items-center justify-center">
       <template v-if="route.query.search">
         <h2>{{ $t('search.no_results') }}</h2>
-        <p class="text-muted-foreground">
+        <p class="text-sm text-muted-foreground">
           {{ $t('search.try_other_keywords') }}
         </p>
       </template>
@@ -127,6 +103,6 @@ function getPhotoThumbnail(photo: IPhoto) {
 
 <style scoped>
 .current-image {
-  view-transition-name: vtn-image;
+  view-transition-name: selected-photo;
 }
 </style>

@@ -1,4 +1,4 @@
-title: Exif相册
+title: Ciga photo gallery
 description: 一个集成了 AI 智能处理、浏览器图片压缩等功能的全栈相册解决方案
 no_photos: 暂无照片
 go_to_admin: 前往管理面板
@@ -32,8 +32,8 @@ header:
   admin_albums: 相册管理
   admin_upload: 上传照片
   admin_config: 系统配置与状态
-  gallery_view: 画廊视图
-  grid_view: 网格视图
+  gallery_view: 照片墙
+  grid_view: 详览流
   albums: 影集相册
   insights: 统计与足迹
   theme: 自定义主题

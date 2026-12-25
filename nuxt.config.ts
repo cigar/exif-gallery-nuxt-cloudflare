@@ -81,7 +81,7 @@ export default defineNuxtConfig({
     geminiBaseUrl: process.env.NUXT_GEMINI_BASE_URL || process.env.GEMINI_BASE_URL || '',
     workersAiModel: process.env.NUXT_WORKERS_AI_MODEL || process.env.WORKERS_AI_MODEL || '@cf/meta/llama-4-scout-17b-16e-instruct',
     public: {
-      title: process.env.NUXT_PUBLIC_TITLE,
+      title: process.env.NUXT_PUBLIC_TITLE || 'Ciga photo gallery',
       description: process.env.NUXT_PUBLIC_DESCRIPTION,
       disable3DCardDefault: process.env.NUXT_PUBLIC_DISABLE_3D_CARD_DEFAULT,
     },

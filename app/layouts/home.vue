@@ -4,12 +4,12 @@ const { t } = useI18n()
 
 const links = computed(() => [
   {
-    icon: 'i-lucide-gallery-vertical',
+    icon: 'i-lucide-layout-grid',
     to: localePath('/'),
     tooltip: t('header.gallery_view'),
   },
   {
-    icon: 'i-lucide-layout-grid',
+    icon: 'i-lucide-gallery-vertical',
     to: localePath('/grid'),
     tooltip: t('header.grid_view'),
   },

@@ -1,7 +1,7 @@
 {
-  "name": "Exif Gallery",
-  "short_name": "Exif Gallery",
-  "description": "Photography portfolio & EXIF gallery powered by Cloudflare Workers",
+  "name": "Ciga photo gallery",
+  "short_name": "Ciga Gallery",
+  "description": "Photography portfolio & EXIF gallery",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
