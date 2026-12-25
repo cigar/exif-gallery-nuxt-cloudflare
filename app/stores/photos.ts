@@ -10,13 +10,20 @@ export const usePhotosStore = defineStore('photos', () => {
     photosStore.value.forEach((state) => {
       const index = state.photos.value.findIndex(p => p.id === photo.id)
       if (index !== -1) {
-        state.photos.value[index] = photo
+        state.photos.value[index] = { ...state.photos.value[index], ...photo }
       }
+    })
+  }
+
+  function removePhoto(id: string) {
+    photosStore.value.forEach((state) => {
+      state.photos.value = state.photos.value.filter(p => p.id !== id)
     })
   }
 
   return {
     photosStore,
     updatePhoto,
+    removePhoto,
   }
 })

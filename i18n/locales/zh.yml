@@ -103,6 +103,9 @@ ai_config:
   use_custom_model: 使用自定义模型："{model}"
   search_to_add_custom_model: 在搜索框输入添加自定义模型
   models: 个模型
+  server_env: 服务端 AI
+  server_env_active: 正在使用服务端 {provider}（{model}），支持自动降级，无需在浏览器填写密钥
+  server_env_available: 服务端已配置 {provider}（{model}），当前优先使用浏览器本地密钥
 file_upload:
   title: 上传文件
   description: 拖拽或点击此处上传文件
@@ -112,13 +115,29 @@ upload_photo:
   untitled: 未命名
   upload_button: 上传
   ai_button: AI 识图
+  ai_all_button: 全部 AI 识图
   ai_error: AI 分析失败
   ai_error_retry: 请重试
   upload_all: 上传全部
+  upload_ready: 上传已就绪 ({count})
+  clear_queue: 清空队列
+  queue_summary: 共 {total} 张 • 已就绪 {ready} 张 • 处理中 {processing} 张
+  uploading_count: 正在上传 {count} 张
+  upload_success: 上传成功 {title}
+  upload_failed: 上传失败
+  derivatives_warning: 相册缩略图未全部生成
 edit_photo:
   title: 编辑照片
   cancel: 取消
   save_changes: 保存修改
+  hide_photo: 隐藏照片（仅后台可见）
+  ai_fill: AI 识图补全
+  ai_fill_success: AI 已自动补全标题、描述与标签
+  ai_insights: AI 洞察
+  assign_album: 加入推荐相册 ({slug})
+  album_assign_success: 已加入相册 {slug}
+  update_success: 照片信息已更新
+  update_failed: 更新照片失败
 basic_info:
   title: 基本信息
   photo_title: 标题
@@ -158,8 +177,78 @@ ai:
   semantic: 简要直接地描述图片内容，无需引导性语句
 toast:
   delete_success: 照片已成功删除
+  delete_failed: 删除照片失败
+admin:
+  batch_edit: 批量编辑
+  exit_batch: 退出批量
+  view_list: 列表视图
+  view_grid: 网格视图
+  refresh: 刷新列表
+  filter_all: 全部
+  filter_public: 已公开
+  filter_hidden: 已隐藏
+  filter_missing_meta: 缺标题/标签
+  loaded_count: 已加载 {count} 张
+  select_all: 全选当前
+  deselect_all: 取消全选
+  selected_count: 已选 {count} 张
+  batch_ai_progress: AI 补全中 ({current}/{total})
+  batch_add_tags: 批量加标签
+  batch_add_tags_desc: 为已选中的 {count} 张照片追加标签（多个标签用逗号分隔）
+  batch_add_tags_placeholder: 例如：人像, 胶片, 夜景
+  batch_ai_fill: 批量 AI 补全
+  batch_hide: 批量隐藏
+  batch_show: 批量公开
+  batch_delete: 批量删除
+  hidden_badge: 已隐藏
+  missing_meta_badge: 缺信息
+  action_hide: 隐藏照片
+  action_show: 公开照片
+  empty_photos: 图库还没有照片，快去上传第一张吧
+  clear_filters: 清除筛选
+  delete_confirm_title: 确认删除照片？
+  delete_confirm_single: 将永久删除「{title}」及其所有图片文件，此操作不可恢复。
+  delete_confirm_batch: 将永久删除已选中的 {count} 张照片及其所有图片文件，此操作不可恢复。
+  delete_confirm_action: 确认删除
+  toast_hidden: 已设为隐藏
+  toast_visible: 已设为公开
+  batch_delete_success: 已成功删除 {count} 张照片
+  batch_hide_success: 已将 {count} 张照片设为隐藏
+  batch_show_success: 已将 {count} 张照片设为公开
+  batch_tag_success: 已为 {count} 张照片追加标签
+  batch_ai_success: 已为 {count} 张照片完成 AI 补全
+  batch_partial_result: 成功 {success} 张，失败 {failed} 张
+  backfill_button: 一键补全历史
+  backfill_title: 全库历史照片一键 AI 补全
+  backfill_desc: 图库共 {total} 张照片，其中 {missing} 张缺少标题、简介、标签或语义描述。
+  backfill_mode_missing: 仅补全空白字段（推荐）
+  backfill_mode_missing_desc: 保留已有内容，仅处理缺失项（{count} 张）
+  backfill_mode_all: 全库重新生成覆盖
+  backfill_mode_all_desc: 重新分析全部照片并覆盖（{count} 张）
+  backfill_auto_album: 同时按 AI 推荐自动归类到已有相册
+  backfill_progress: 进度 {done}/{total} • 成功 {success} • 失败 {failed}
+  backfill_processing: 正在分析
+  backfill_failed_summary: 有 {count} 张照片补全失败，可一键重试
+  backfill_retry_failed: 重试失败项
+  backfill_pause: 暂停
+  backfill_resume: 继续
+  backfill_stop: 停止
+  backfill_start: 开始补全 ({count} 张)
+  backfill_load_failed: 加载待补全照片列表失败
+color_tone:
+  warm: 暖色
+  golden: 金色日落
+  cool: 冷色
+  blue: 蔚蓝
+  green: 自然绿
+  monochrome: 黑白
+  vivid: 鲜艳
 search:
   placeholder: 搜索标题、描述、地点或标签...
+  semantic_placeholder: 用自然语言搜图（如：雨夜霓虹街头、温暖逆光人像）...
+  semantic_toggle: AI 语义搜图
+  semantic_hint: 基于语义向量理解自然语言画面描述，无需精确关键词
+  color_filter: 按色系筛选
   hint: 支持多关键词搜索，空格分隔（如：Canon sunset）
   no_results: 没有找到匹配的照片
   try_other_keywords: 试试其他关键词吧

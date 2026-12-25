@@ -29,6 +29,7 @@ export default defineEventHandler(async (event) => {
     longitude: z.number().optional(),
     priorityOrder: z.number().optional(),
     takenAt: z.string().optional(),
+    hidden: z.boolean().optional(),
   })
 
   const body = await useValidatedBody(event, updatableFields)
@@ -45,12 +46,17 @@ export default defineEventHandler(async (event) => {
     if (!updatedPhoto.length)
       throw createError({ statusCode: 404, message: 'photo not found' })
 
-    await processPhotoTags(id, body.tags)
+    if (body.tags !== undefined) {
+      await processPhotoTags(id, body.tags)
+    }
     await purgeGalleryCache(event)
 
     return updatedPhoto[0]
   }
   catch (error) {
+    if (error && typeof error === 'object' && 'statusCode' in error)
+      throw error
+
     throw createError({
       statusCode: 500,
       message: 'Failed to update photo',

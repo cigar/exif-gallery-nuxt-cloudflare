@@ -12,6 +12,29 @@ export interface AIModel {
   owned_by?: string
 }
 
+interface GeminiModelItem {
+  name?: string
+  baseModelId?: string
+  displayName?: string
+  description?: string
+}
+
+interface GeminiModelsResponse {
+  models?: GeminiModelItem[]
+}
+
+interface OpenAIModelItem {
+  id: string
+  name?: string
+  description?: string
+  created?: number
+  owned_by?: string
+}
+
+interface OpenAIModelsResponse {
+  data?: OpenAIModelItem[]
+}
+
 export function createAIClient(provider: AIProviderConfig): LanguageModel | null {
   if (!provider.apiKey) {
     console.error('[AI] API key is missing for provider:', provider.id)
@@ -36,7 +59,7 @@ export function createAIClient(provider: AIProviderConfig): LanguageModel | null
           apiKey: provider.apiKey,
         })
         // 使用自定义模型或默认模型
-        const modelId = provider.model || 'gemini-3.1-flash-lite'
+        const modelId = provider.model || 'gemini-2.5-flash'
         return client(modelId)
       }
       default:
@@ -67,7 +90,8 @@ export async function fetchModels(
   try {
     // Gemini 使用 models.list 端点
     if (provider.type === 'gemini') {
-      const url = new URL('https://generativelanguage.googleapis.com/v1beta/models')
+      const base = (provider.baseURL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '')
+      const url = new URL(`${base}/models`)
       url.searchParams.append('key', provider.apiKey)
 
       const response = await fetch(url.toString(), {
@@ -84,15 +108,21 @@ export async function fetchModels(
         return []
       }
 
-      const data = await response.json()
+      const data = await response.json() as GeminiModelsResponse
 
-      // Gemini 响应格式: { models: [{ name: "models/gemini-1.5-flash-001", baseModelId: "gemini-1.5-flash", ... }] }
+      // Gemini 响应格式: { models: [{ name: "models/gemini-2.5-flash", baseModelId: "gemini-2.5-flash", ... }] }
       if (data.models && Array.isArray(data.models)) {
-        return data.models.map((m: any) => ({
-          id: m.baseModelId || m.name,
-          name: m.displayName || m.baseModelId,
-          description: m.description,
-        }))
+        return data.models
+          .map((m) => {
+            const rawId = m.baseModelId || m.name || ''
+            const id = rawId.replace(/^models\//, '')
+            return {
+              id,
+              name: m.displayName || id,
+              description: m.description,
+            }
+          })
+          .filter(m => Boolean(m.id))
       }
 
       console.error('[AI] Unexpected Gemini response format')
@@ -125,11 +155,11 @@ export async function fetchModels(
         return []
       }
 
-      const data = await response.json()
+      const data = await response.json() as OpenAIModelsResponse
 
       // OpenAI 响应格式: { object: "list", data: [{ id: "gpt-4o", object: "model", ... }] }
       if (data.data && Array.isArray(data.data)) {
-        return data.data.map((m: any) => ({
+        return data.data.map(m => ({
           id: m.id,
           name: m.name || m.id,
           description: m.description,

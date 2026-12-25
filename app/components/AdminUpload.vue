@@ -12,16 +12,62 @@ interface FileEntry {
   photo: IPhotoForm
 }
 
+const { t } = useI18n()
 const { loggedIn } = useUserSession()
 
 let fileId = 0
 
 const files = ref<FileEntry[]>([])
-const processLoading = ref(true)
 const uploadLoading = ref(false)
+const batchAiRunning = ref(false)
 
 const { config: uploadConfig } = useUploadConfig()
-const { config: aiConfig } = useAIConfig()
+const { config: aiConfig, serverAIStatus, fetchServerAIStatus } = useAIConfig()
+
+const canUseAI = computed(() => Boolean(aiConfig.value.enabled || serverAIStatus.value.configured))
+
+function isEntryCompressing(entry: FileEntry): boolean {
+  return entry.compressedFile?.jpeg === 'loading'
+    || entry.compressedFile?.webp === 'loading'
+    || entry.compressedFile?.avif === 'loading'
+    || entry.compressedFile?.thumbnail === 'loading'
+}
+
+function isEntryReady(entry: FileEntry): boolean {
+  return !entry.aiLoading && !isEntryCompressing(entry) && !entry.uploadLoading
+}
+
+const readyFiles = computed(() => files.value.filter(isEntryReady))
+const processingCount = computed(() => files.value.filter(f => f.aiLoading || isEntryCompressing(f)).length)
+const uploadingCount = computed(() => files.value.filter(f => f.uploadLoading).length)
+const readyPercent = computed(() => {
+  if (files.value.length === 0)
+    return 0
+  return Math.round((readyFiles.value.length / files.value.length) * 100)
+})
+
+function handleBeforeUnload(event: BeforeUnloadEvent) {
+  if (files.value.length > 0) {
+    event.preventDefault()
+  }
+}
+
+onMounted(() => {
+  if (loggedIn.value) {
+    fetchServerAIStatus()
+  }
+  window.addEventListener('beforeunload', handleBeforeUnload)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+})
+
+watch(loggedIn, (isLoggedIn) => {
+  if (isLoggedIn) {
+    fetchServerAIStatus()
+  }
+})
 
 function setFile(fileEntry: FileEntry) {
   const index = files.value.findIndex(f => f.id === fileEntry.id)
@@ -90,9 +136,9 @@ async function upload(fileEntry: FileEntry) {
     }))
 
     if (response.success) {
-      toast.success(`上传成功 ${fileEntry.photo.title || ''}`, { description: fileEntry.file.name })
+      toast.success(t('upload_photo.upload_success', { title: fileEntry.photo.title || '' }).trim(), { description: fileEntry.file.name })
       if (response.galleryDerivatives?.length !== 2)
-        toast.warning('相册缩略图未全部生成', { description: fileEntry.file.name })
+        toast.warning(t('upload_photo.derivatives_warning'), { description: fileEntry.file.name })
       const index = files.value.findIndex(f => f.id === fileEntry.id)
       if (index !== -1) {
         files.value.splice(index, 1)
@@ -100,27 +146,51 @@ async function upload(fileEntry: FileEntry) {
       photosStore.clear()
     }
     else {
-      toast.error('上传失败', { description: '请重试' })
+      toast.error(t('upload_photo.upload_failed'), { description: t('upload_photo.ai_error_retry') })
       fileEntry.uploadLoading = false
       setFile(fileEntry)
     }
   }
-  catch (error: any) {
+  catch (error: unknown) {
     console.error(error)
-    toast.error('上传失败', {
-      description: error?.message || '上传失败',
+    toast.error(t('upload_photo.upload_failed'), {
+      description: error instanceof Error ? error.message : t('upload_photo.upload_failed'),
     })
     fileEntry.uploadLoading = false
     setFile(fileEntry)
   }
 }
 
-async function uploadAll() {
-  const uploadTask = files.value.map(upload)
+async function uploadReady() {
+  const targets = readyFiles.value
+  if (targets.length === 0)
+    return
   uploadLoading.value = true
-  await Promise.allSettled(uploadTask).finally(() => {
+  await Promise.allSettled(targets.map(upload)).finally(() => {
     uploadLoading.value = false
   })
+}
+
+async function runAiForAll() {
+  if (batchAiRunning.value || files.value.length === 0)
+    return
+  if (!aiConfig.value.enabled && serverAIStatus.value.configured) {
+    aiConfig.value.enabled = true
+  }
+  batchAiRunning.value = true
+  try {
+    const targets = files.value.filter(f => !f.aiLoading && !f.uploadLoading)
+    await Promise.allSettled(targets.map(entry => processFileAiDescription(entry)))
+  }
+  finally {
+    batchAiRunning.value = false
+  }
+}
+
+function clearQueue() {
+  if (uploadingCount.value > 0)
+    return
+  files.value = []
 }
 
 async function processFileExif(fileEntry: FileEntry) {
@@ -197,9 +267,30 @@ async function processFileAiDescription(fileEntry: FileEntry, thumbnailFile?: Fi
   setFile(fileEntry)
   try {
     const thumbnail = thumbnailFile || fileEntry.compressedFile?.thumbnail
-    const fileToAnalyze = thumbnail instanceof File ? thumbnail : fileEntry.file
-    const aiData = await aiLimit(() => getAiImageAnalysis(fileToAnalyze, thumbnail instanceof File))
-    fileEntry.photo = { ...fileEntry.photo, ...aiData, tags: aiData.tags.join(',') }
+    const hasThumbnail = thumbnail instanceof File
+    const fileToAnalyze = hasThumbnail ? thumbnail : fileEntry.file
+    const aiData = await aiLimit(() => getAiImageAnalysis(fileToAnalyze, !hasThumbnail, {
+      exif: {
+        make: fileEntry.photo.make,
+        model: fileEntry.photo.model,
+        lensModel: fileEntry.photo.lensModel,
+        focalLength: fileEntry.photo.focalLength,
+        focalLengthIn35mmFormat: fileEntry.photo.focalLengthIn35mmFormat,
+        fNumber: fileEntry.photo.fNumber,
+        iso: fileEntry.photo.iso,
+        exposureTime: fileEntry.photo.exposureTime,
+        locationName: fileEntry.photo.locationName,
+        takenAt: fileEntry.photo.takenAt,
+      },
+      useLibraryHints: true,
+    }))
+    fileEntry.photo = {
+      ...fileEntry.photo,
+      title: aiData.title,
+      caption: aiData.caption,
+      semanticDescription: aiData.semanticDescription,
+      tags: aiData.tags.join(','),
+    }
   }
   catch (error: unknown) {
     console.error('Failed to get AI description', error)
@@ -214,10 +305,11 @@ async function processFileAiDescription(fileEntry: FileEntry, thumbnailFile?: Fi
 async function processFile(fileEntry: FileEntry) {
   await processFileExif(fileEntry)
   const task: Promise<unknown>[] = []
+  const willGenerateThumbnail = uploadConfig.value.enableCompression && uploadConfig.value.formats.thumbnail
   if (uploadConfig.value.enableCompression) {
     task.push(processFileCompress(fileEntry))
   }
-  if (!uploadConfig.value.formats.thumbnail && aiConfig.value.enabled) {
+  if (!willGenerateThumbnail && aiConfig.value.enabled) {
     task.push(processFileAiDescription(fileEntry))
   }
   await Promise.allSettled(task)
@@ -231,10 +323,7 @@ async function processFiles(rawFiles: File[]) {
   }))
   files.value.push(...fileEntries)
   fileId += rawFiles.length
-  processLoading.value = true
-  Promise.allSettled(fileEntries.map(processFile)).finally(() => {
-    processLoading.value = false
-  })
+  Promise.allSettled(fileEntries.map(processFile))
 }
 
 const activeId = ref<number>()
@@ -260,15 +349,66 @@ function closeFile(id: number) {
       <FileUploadGrid />
     </FileUpload>
 
-    <ProButton
+    <!-- 队列状态与批量操作吸顶条 -->
+    <div
       v-if="files.length"
-      :disabled="processLoading || !loggedIn"
-      :loading="uploadLoading"
-      class="ml-auto"
-      @click="loggedIn && uploadAll()"
+      class="p-3 border rounded-lg bg-background/95 flex flex-col gap-2 shadow-sm top-14 sticky z-40 backdrop-blur"
     >
-      <span>{{ $t('upload_photo.upload_all') }}</span>
-    </ProButton>
+      <div class="flex flex-wrap gap-2 items-center justify-between">
+        <div class="text-sm flex flex-wrap gap-2 items-center">
+          <span class="font-medium">
+            {{ $t('upload_photo.queue_summary', { total: files.length, ready: readyFiles.length, processing: processingCount }) }}
+          </span>
+          <Badge v-if="uploadingCount > 0" variant="secondary">
+            <div class="i-lucide-loader-2 mr-1 animate-spin" />
+            {{ $t('upload_photo.uploading_count', { count: uploadingCount }) }}
+          </Badge>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center">
+          <ProButton
+            v-if="canUseAI"
+            variant="outline"
+            size="sm"
+            :loading="batchAiRunning"
+            :disabled="uploadingCount > 0"
+            @click="runAiForAll"
+          >
+            <div class="i-lucide-sparkles mr-1" />
+            <span>{{ $t('upload_photo.ai_all_button') }}</span>
+          </ProButton>
+          <Button
+            variant="outline"
+            size="sm"
+            :disabled="uploadingCount > 0"
+            @click="clearQueue"
+          >
+            <div class="i-lucide-trash-2 mr-1" />
+            <span>{{ $t('upload_photo.clear_queue') }}</span>
+          </Button>
+          <ProButton
+            size="sm"
+            :disabled="readyFiles.length === 0 || !loggedIn"
+            :loading="uploadLoading"
+            @click="loggedIn && uploadReady()"
+          >
+            <div class="i-lucide-upload mr-1" />
+            <span>
+              {{
+                readyFiles.length < files.length
+                  ? $t('upload_photo.upload_ready', { count: readyFiles.length })
+                  : $t('upload_photo.upload_all')
+              }}
+            </span>
+          </ProButton>
+        </div>
+      </div>
+      <div class="rounded-full bg-muted h-1.5 w-full overflow-hidden">
+        <div
+          class="bg-primary h-full transition-all duration-300"
+          :style="{ width: `${readyPercent}%` }"
+        />
+      </div>
+    </div>
 
     <UploadPhoto
       v-for="file in files"

@@ -1,125 +1,179 @@
+import type { AlbumSummaryHint, ImageAnalysisResult, PhotoExifContext } from '~~/shared/utils/ai-analysis'
 import { generateText } from 'ai'
-import { z } from 'zod'
+import {
+  base64ToUint8Array,
+  buildEnhancedAiPrompt,
+  extractDataUrlInfo,
+  parseAiImageAnalysis,
+} from '~~/shared/utils/ai-analysis'
 import { useAIConfig } from '../composables/useAIConfig'
 import { createAIClient } from './aiProviders'
 
-// Helper function to remove base64 prefix
-function removeBase64Prefix(base64: string) {
-  return base64.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, '')
+export interface AiAnalysisContext {
+  exif?: PhotoExifContext
+  existingTags?: string[]
+  albums?: AlbumSummaryHint[]
+  useLibraryHints?: boolean
 }
 
-function base64ToUint8Array(base64: string): Uint8Array {
-  const base64String = removeBase64Prefix(base64)
-  const binary = atob(base64String)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i)
-  }
-  return bytes
+const EMPTY_RESULT: ImageAnalysisResult = {
+  title: '',
+  caption: '',
+  tags: [],
+  semanticDescription: '',
 }
 
-// Helper function to clean up AI response text
-function cleanUpAiTextResponse(text: string) {
-  return text.trim().replace(/[\n\r]+/g, ' ')
-}
+let cachedHints: { fetchedAt: number, tags: string[], albums: AlbumSummaryHint[] } | null = null
+const HINTS_TTL_MS = 60_000
 
-/**
- * 初始化 AI 客户端
- * 使用当前选中的供应商配置
- */
-function initializeAIClient() {
-  const { config, selectedProvider } = useAIConfig()
-
-  if (!config.value.enabled) {
-    console.error('[DEV] AI is disabled. Please enable it in the settings.')
-    return null
+async function getLibraryHints(): Promise<{ tags: string[], albums: AlbumSummaryHint[] }> {
+  if (cachedHints && Date.now() - cachedHints.fetchedAt < HINTS_TTL_MS) {
+    return { tags: cachedHints.tags, albums: cachedHints.albums }
   }
 
-  if (!selectedProvider.value) {
-    console.error('[DEV] No provider selected. Please select a provider in the settings.')
-    return null
+  const [tagsRes, albumsRes] = await Promise.all([
+    $fetch<{ data?: Array<{ name?: string }> }>('/api/tags', { params: { limit: 30 } }).catch(() => null),
+    $fetch<{ data?: Array<{ slug?: string, title?: string, description?: string | null, locationName?: string | null }> }>('/api/albums').catch(() => null),
+  ])
+
+  const tags = (tagsRes?.data || [])
+    .map(t => t.name?.trim() || '')
+    .filter(Boolean)
+
+  const albums: AlbumSummaryHint[] = (albumsRes?.data || [])
+    .filter(a => Boolean(a.slug && a.title))
+    .map(a => ({
+      slug: a.slug!,
+      title: a.title!,
+      description: a.description ?? null,
+      locationName: a.locationName ?? null,
+    }))
+
+  cachedHints = {
+    fetchedAt: Date.now(),
+    tags,
+    albums,
   }
 
-  if (!selectedProvider.value.apiKey) {
-    throw new Error('AI secret key is missing. Please provide it in the settings.')
-  }
-
-  return createAIClient(selectedProvider.value)
+  return { tags, albums }
 }
 
 /**
  * 获取 AI 图片分析
- * @param imageFile 图片文件
- * @param compress 是否压缩图片
- * @returns 图片分析结果
+ * 优先使用浏览器本地配置的供应商 API Key；
+ * 如果本地未配置 API Key 且服务端环境变量 / Workers AI 已配置，则自动通过服务端代理调用。
  */
-export async function getAiImageAnalysis(imageFile: File, compress = true) {
-  const model = initializeAIClient()
+export async function getAiImageAnalysis(
+  imageFile: File,
+  compress = true,
+  context?: AiAnalysisContext,
+): Promise<ImageAnalysisResult> {
+  const { config, selectedProvider, fetchServerAIStatus } = useAIConfig()
+
+  if (!config.value.enabled) {
+    console.error('[AI] AI is disabled. Please enable it in the settings.')
+    return EMPTY_RESULT
+  }
+
   const { t } = useNuxtApp().$i18n
-  const imageAnalysisSchema = z.object({
-    title: z.string().max(20).describe(t('ai.title_desc')),
-    caption: z.string().max(60).describe(t('ai.caption_desc')),
-    tags: z.array(z.string()).max(4).describe(t('ai.tags_desc')),
-    semanticDescription: z.string().describe(t('ai.semantic_desc')),
-  })
-
-  type ImageAnalysis = z.infer<typeof imageAnalysisSchema>
-
-  const AI_IMAGE_PROMPT = `${t('ai.question')}\n`
+  const basePrompt = `${t('ai.question')}\n`
     + `- ${t('ai.title')}\n`
     + `- ${t('ai.caption')}\n`
     + `- ${t('ai.tags')}\n`
     + `- ${t('ai.semantic')}`
 
-  if (!model) {
-    return {
-      title: '',
-      caption: '',
-      tags: [],
-      semanticDescription: '',
+  let existingTags = context?.existingTags
+  let albums = context?.albums
+
+  if (context?.useLibraryHints !== false && (!existingTags || !albums)) {
+    const hints = await getLibraryHints()
+    if (!existingTags)
+      existingTags = hints.tags
+    if (!albums)
+      albums = hints.albums
+  }
+
+  const AI_IMAGE_PROMPT = buildEnhancedAiPrompt({
+    basePrompt,
+    exif: context?.exif,
+    existingTags,
+    albums,
+  })
+
+  const dataUrl = await getCompressedImageBase64(imageFile, compress)
+  const { base64, mediaType } = extractDataUrlInfo(dataUrl, imageFile.type || 'image/jpeg')
+
+  // 1. 若当前选中供应商已配置本地 API Key，则直接从客户端调用
+  if (selectedProvider.value?.apiKey) {
+    const model = createAIClient(selectedProvider.value)
+    if (!model) {
+      throw new Error('Failed to initialize AI client.')
+    }
+
+    try {
+      const { text } = await generateText({
+        model,
+        messages: [{
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: AI_IMAGE_PROMPT,
+            },
+            {
+              type: 'file',
+              mediaType,
+              data: base64ToUint8Array(base64),
+            },
+          ],
+        }],
+      })
+
+      return parseAiImageAnalysis(text)
+    }
+    catch (error) {
+      console.error('Error generating image analysis (client):', error)
+      throw error
     }
   }
 
-  try {
-    const base64 = await getCompressedImageBase64(imageFile, compress)
-    const { text } = await generateText({
-      model,
-      messages: [{
-        role: 'user',
-        content: [
-          {
-            type: 'text',
-            text: `${AI_IMAGE_PROMPT}\n\n请严格按照以下JSON格式返回结果：{"title": "", "caption": "", "tags": [], "semanticDescription": ""}`,
-          },
-          {
-            type: 'file',
-            mediaType: 'image',
-            data: base64ToUint8Array(base64),
-          },
-        ],
-      }],
-    })
-
-    // 尝试从文本中提取 JSON
-    const jsonMatch = text.match(/\{[\s\S]*\}/)
-    const jsonStr = jsonMatch ? jsonMatch[0] : text
-
-    const parsed = JSON.parse(jsonStr)
-
-    // 使用 zod schema 验证解析结果
-    const validated = imageAnalysisSchema.parse(parsed)
-
-    const result: ImageAnalysis = {
-      title: cleanUpAiTextResponse(validated.title || ''),
-      caption: cleanUpAiTextResponse(validated.caption || ''),
-      tags: (validated.tags || []).map((tag: string) => cleanUpAiTextResponse(tag)),
-      semanticDescription: cleanUpAiTextResponse(validated.semanticDescription || ''),
+  // 2. 本地未配置 API Key 时，回退到服务端环境变量 / Workers AI
+  const serverStatus = await fetchServerAIStatus()
+  if (serverStatus.configured) {
+    try {
+      return await $fetch<ImageAnalysisResult>('/api/ai/analyze', {
+        method: 'POST',
+        body: {
+          imageBase64: dataUrl,
+          mediaType,
+          prompt: AI_IMAGE_PROMPT,
+        },
+      })
     }
+    catch (error) {
+      console.error('Error generating image analysis (server):', error)
+      throw error
+    }
+  }
 
-    return result
+  throw new Error('AI secret key is missing. Please provide it in the settings or configure server AI.')
+}
+
+/**
+ * 通过已上传图片的 URL（如 `/photos/xxx`）调用 AI 分析
+ * 用于后台编辑弹窗单张补全与全库/批量补全历史照片
+ */
+export async function getAiImageAnalysisFromUrl(
+  imageUrl: string,
+  compress = false,
+  context?: AiAnalysisContext,
+): Promise<ImageAnalysisResult> {
+  const response = await fetch(imageUrl)
+  if (!response.ok) {
+    throw new Error(`Failed to load image for AI analysis (${response.status})`)
   }
-  catch (error) {
-    console.error('Error generating image analysis:', error)
-    throw error
-  }
+  const blob = await response.blob()
+  const mimeType = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg'
+  const file = new File([blob], 'photo.jpg', { type: mimeType })
+  return getAiImageAnalysis(file, compress, context)
 }

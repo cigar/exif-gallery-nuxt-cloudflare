@@ -2,6 +2,23 @@ import { GALLERY_MAX_BYTES, galleryDetailWidths, getGalleryDerivativeKey, getGal
 
 const imageHeaders = { 'Content-Type': 'image/webp', 'X-Content-Type-Options': 'nosniff' }
 
+const DEFAULT_MANIFEST_ORIGIN = 'https://cigatang.xyz'
+
+function resolveManifestAllowOrigin(requestOrigin?: string, allowedOrigins?: string[]) {
+  if (!requestOrigin)
+    return DEFAULT_MANIFEST_ORIGIN
+  if (allowedOrigins?.includes('*'))
+    return '*'
+  if (
+    requestOrigin === DEFAULT_MANIFEST_ORIGIN
+    || allowedOrigins?.includes(requestOrigin)
+    || /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(requestOrigin)
+  ) {
+    return requestOrigin
+  }
+  return DEFAULT_MANIFEST_ORIGIN
+}
+
 export async function galleryDerivativeResponse(input: {
   id: string
   variant: string
@@ -11,8 +28,15 @@ export async function galleryDerivativeResponse(input: {
   cache?: Pick<Cache, 'match' | 'put'>
 }) {
   const { id, variant, origin, isPublic, getImage, cache } = input
-  const width = variant === '480.webp' ? 480 : variant === '960.webp' ? 960
-    : variant === '1600.webp' ? 1600 : variant === '2048.webp' ? 2048 : variant === '2560.webp' ? 2560 : variant === '3200.webp' ? 3200 : undefined
+  const widthMap = {
+    '480.webp': 480,
+    '960.webp': 960,
+    '1600.webp': 1600,
+    '2048.webp': 2048,
+    '2560.webp': 2560,
+    '3200.webp': 3200,
+  } as const
+  const width = variant in widthMap ? widthMap[variant as keyof typeof widthMap] : undefined
   const key = width && getGalleryDerivativeKey(id, width)
   const response = (body: ReadableStream | null, status = 200) => new Response(body, {
     status,
@@ -46,16 +70,26 @@ export async function galleryDetailManifestResponse(input: {
   isPublic: (id: string) => Promise<boolean>
   getManifest: (key: string) => Promise<Blob | null>
   origin?: string
+  requestOrigin?: string
+  allowedOrigins?: string[]
   cache?: Pick<Cache, 'match' | 'put'>
 }) {
-  const headers = { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': 'https://cigatang.xyz', 'X-Content-Type-Options': 'nosniff' }
+  const headers = {
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': resolveManifestAllowOrigin(input.requestOrigin, input.allowedOrigins),
+    'Vary': 'Origin',
+    'X-Content-Type-Options': 'nosniff',
+  }
   const key = getGalleryDetailManifestKey(input.id)
-  if (!key || !await input.isPublic(input.id)) return new Response(null, { status: 404, headers })
-  const cacheKey = input.origin ? new Request(new URL('/_gallery-manifest-cache/' + key, input.origin)) : null
+  if (!key || !await input.isPublic(input.id))
+    return new Response(null, { status: 404, headers })
+  const cacheKey = input.origin ? new Request(new URL(`/_gallery-manifest-cache/${key}`, input.origin)) : null
   const hit = cacheKey && input.cache ? await input.cache.match(cacheKey).catch(() => undefined) : undefined
-  if (hit?.ok && hit.body) return new Response(hit.body, { headers: { ...headers, 'Content-Type': 'application/json' } })
+  if (hit?.ok && hit.body)
+    return new Response(hit.body, { headers: { ...headers, 'Content-Type': 'application/json' } })
   const file = await input.getManifest(key)
-  if (!file || file.size > 128) return new Response(null, { status: 404, headers })
+  if (!file || file.size > 128)
+    return new Response(null, { status: 404, headers })
   try {
     const widths = galleryDetailWidths(JSON.parse(await file.text())?.widths)
     if (widths.length) {

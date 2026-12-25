@@ -73,7 +73,8 @@ export default eventHandler(async (event) => {
   // Removed rows cannot be served even if derivative cleanup fails.
   const derivativeKeys = [...GALLERY_WIDTHS.map(width => getGalleryDerivativeKey(id, width)), getGalleryDetailManifestKey(id)]
   await Promise.allSettled(derivativeKeys.map(async (key) => {
-    if (key) await blob.delete(key)
+    if (key)
+      await blob.delete(key)
   }))
   await purgeGalleryCache(event)
   return { success: true }

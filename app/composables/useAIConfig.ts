@@ -14,6 +14,17 @@ export interface AIProviderConfig {
   apiFormat?: 'completions' | 'responses' // OpenAI 兼容 API 的格式选择
 }
 
+// 服务端环境变量 AI 配置状态
+export type ServerAIProviderType = 'openai' | 'gemini' | 'workers-ai'
+
+export interface ServerAIStatus {
+  checked: boolean
+  configured: boolean
+  provider: ServerAIProviderType | null
+  model: string
+  providers: Array<{ provider: ServerAIProviderType, model: string }>
+}
+
 // 旧版 AI 配置接口（用于向后兼容）
 interface LegacyAIConfig {
   provider: 'gemini' | 'openai'
@@ -28,6 +39,8 @@ export interface AIConfig {
   selectedProviderId: string // 当前选中的供应商ID
   providers: Record<string, AIProviderConfig> // 所有供应商配置
 }
+
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash'
 
 // 默认供应商配置
 const defaultProviders: Record<string, AIProviderConfig> = {
@@ -48,7 +61,7 @@ const defaultProviders: Record<string, AIProviderConfig> = {
     type: 'gemini',
     apiKey: '',
     baseURL: 'https://generativelanguage.googleapis.com/v1beta',
-    model: 'gemini-2.0-flash',
+    model: DEFAULT_GEMINI_MODEL,
     enabled: false,
     createdAt: Date.now(),
   },
@@ -88,7 +101,11 @@ const defaultConfig: AIConfig = {
   providers: defaultProviders,
 }
 
+let serverStatusPromise: Promise<ServerAIStatus> | null = null
+
 export function useAIConfig() {
+  const hadStoredConfig = import.meta.client ? localStorage.getItem('ai-config') !== null : false
+
   const config = useLocalStorage<AIConfig>('ai-config', defaultConfig, {
     serializer: {
       read: (value: string) => {
@@ -111,15 +128,77 @@ export function useAIConfig() {
     },
   })
 
+  const serverAIStatus = useState<ServerAIStatus>('server-ai-status', () => ({
+    checked: false,
+    configured: false,
+    provider: null,
+    model: DEFAULT_GEMINI_MODEL,
+    providers: [],
+  }))
+
   // 获取当前选中的供应商配置
   const selectedProvider = computed(() => {
     return config.value.providers[config.value.selectedProviderId]
+  })
+
+  // 是否正在使用服务端环境变量提供的 AI
+  const usingServerAI = computed(() => {
+    return serverAIStatus.value.configured && !selectedProvider.value?.apiKey
   })
 
   // 获取所有已启用的供应商
   const enabledProviders = computed(() => {
     return Object.values(config.value.providers).filter(p => p.enabled)
   })
+
+  async function fetchServerAIStatus(force = false): Promise<ServerAIStatus> {
+    if (!import.meta.client) {
+      return serverAIStatus.value
+    }
+    if (serverAIStatus.value.checked && !force) {
+      return serverAIStatus.value
+    }
+    if (serverStatusPromise && !force) {
+      return serverStatusPromise
+    }
+
+    serverStatusPromise = $fetch<{
+      configured: boolean
+      provider: ServerAIProviderType | null
+      model: string
+      providers?: Array<{ provider: ServerAIProviderType, model: string }>
+    }>('/api/ai/status')
+      .then((res) => {
+        serverAIStatus.value = {
+          checked: true,
+          configured: res.configured,
+          provider: res.provider,
+          model: res.model || DEFAULT_GEMINI_MODEL,
+          providers: res.providers || [],
+        }
+
+        // 如果服务端已配置环境变量或 Workers AI，且当前浏览器从未保存过本地 AI 配置，则自动启用
+        if (res.configured && !hadStoredConfig && !config.value.enabled) {
+          config.value.enabled = true
+          config.value.selectedProviderId = 'gemini'
+        }
+
+        return serverAIStatus.value
+      })
+      .catch(() => {
+        serverAIStatus.value = {
+          ...serverAIStatus.value,
+          checked: true,
+          configured: false,
+        }
+        return serverAIStatus.value
+      })
+      .finally(() => {
+        serverStatusPromise = null
+      })
+
+    return serverStatusPromise
+  }
 
   // 添加自定义供应商
   function addProvider(provider: Omit<AIProviderConfig, 'id' | 'createdAt'>) {
@@ -170,7 +249,7 @@ export function useAIConfig() {
       case 'openai':
         return 'gpt-4o'
       case 'gemini':
-        return 'gemini-3-flash-preview'
+        return DEFAULT_GEMINI_MODEL
       default:
         return ''
     }
@@ -180,6 +259,9 @@ export function useAIConfig() {
     config,
     selectedProvider,
     enabledProviders,
+    serverAIStatus,
+    usingServerAI,
+    fetchServerAIStatus,
     addProvider,
     updateProvider,
     removeProvider,

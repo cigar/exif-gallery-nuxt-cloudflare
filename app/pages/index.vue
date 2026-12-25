@@ -14,6 +14,8 @@ const params = computed(() => ({
   orderBy: orderBy.value,
   order: order.value,
   search: route.query.search as string | undefined,
+  color: route.query.color as string | undefined,
+  semantic: route.query.semantic === '1' || route.query.semantic === 'true',
 }))
 
 const { photos, hasMore, loadMore, loading } = usePhotosInfinite(params, LIMIT)

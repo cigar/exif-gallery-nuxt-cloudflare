@@ -17,7 +17,20 @@ export default eventHandler((event) => {
   const origin = getRequestURL(event).origin
   const cache = typeof caches === 'undefined' ? undefined : (caches as CacheStorage & { default?: Cache }).default
   if (variant === 'manifest.json') {
-    return galleryDetailManifestResponse({ id, isPublic, getManifest: key => blob.get(key), origin, cache })
+    const requestOrigin = getHeader(event, 'origin') || undefined
+    const allowedOrigins = (process.env.NUXT_CORS_ALLOWED_ORIGINS || '')
+      .split(',')
+      .map(item => item.trim())
+      .filter(Boolean)
+    return galleryDetailManifestResponse({
+      id,
+      isPublic,
+      getManifest: key => blob.get(key),
+      origin,
+      requestOrigin,
+      allowedOrigins,
+      cache,
+    })
   }
   return galleryDerivativeResponse({
     id,

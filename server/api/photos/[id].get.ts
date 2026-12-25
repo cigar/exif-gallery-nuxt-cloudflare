@@ -22,5 +22,15 @@ export default eventHandler(async (event) => {
     })
   }
 
+  if (photo.hidden) {
+    const session = await getUserSession(event)
+    if (!session?.user) {
+      throw createError({
+        statusCode: 404,
+        statusMessage: 'Photo not found',
+      })
+    }
+  }
+
   return photo
 })
