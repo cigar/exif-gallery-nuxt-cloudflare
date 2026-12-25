@@ -27,7 +27,9 @@ header:
   github: View project on GitHub
   admin: Admin Panel
   admin_dashboard: Admin Dashboard
+  admin_tags: Tags
   admin_upload: Upload Photos
+  admin_config: Configuration
   gallery_view: Gallery View
   grid_view: Grid View
   theme: Customize Theme
@@ -130,6 +132,10 @@ edit_photo:
   title: Edit Photo
   cancel: Cancel
   save_changes: Save Changes
+  save_and_next: Save & Next
+  prev_photo: Previous Photo
+  next_photo: Next Photo
+  favorite_photo: Favorite
   hide_photo: Hide photo (admin only)
   ai_fill: AI Auto-Fill
   ai_fill_success: AI generated title, caption, and tags
@@ -186,6 +192,7 @@ admin:
   refresh: Refresh
   filter_all: All
   filter_public: Public
+  filter_favorite: Favorites
   filter_hidden: Hidden
   filter_missing_meta: Missing Meta
   loaded_count: '{count} loaded'
@@ -196,12 +203,20 @@ admin:
   batch_add_tags: Add Tags
   batch_add_tags_desc: Append tags to {count} selected photos (comma-separated)
   batch_add_tags_placeholder: e.g. portrait, film, night
+  batch_add_album: Add to Album
+  batch_add_album_desc: Add {count} selected photos to an album
+  select_album_placeholder: Choose an album
+  no_albums_available: No albums available
+  batch_fav: Favorite
   batch_ai_fill: AI Auto-Fill
   batch_hide: Hide
   batch_show: Unhide
   batch_delete: Delete
   hidden_badge: Hidden
+  favorite_badge: Favorite
   missing_meta_badge: Needs Meta
+  action_fav: Favorite photo
+  action_unfav: Unfavorite photo
   action_hide: Hide photo
   action_show: Unhide photo
   empty_photos: No photos yet. Upload your first photo to get started.
@@ -212,9 +227,14 @@ admin:
   delete_confirm_action: Delete Permanently
   toast_hidden: Photo hidden
   toast_visible: Photo is now public
+  toast_favorited: Added to favorites
+  toast_unfavorited: Removed from favorites
   batch_delete_success: Deleted {count} photos
   batch_hide_success: Hidden {count} photos
   batch_show_success: Made {count} photos public
+  batch_fav_success: Favorited {count} photos
+  batch_unfav_success: Unfavorited {count} photos
+  batch_album_success: Added {count} photos to album
   batch_tag_success: Added tags to {count} photos
   batch_ai_success: AI auto-filled {count} photos
   batch_partial_result: '{success} succeeded, {failed} failed'
@@ -235,6 +255,52 @@ admin:
   backfill_stop: Stop
   backfill_start: Start Backfill ({count})
   backfill_load_failed: Failed to load photos for AI backfill
+  photo_menu: Photo Actions
+  copy_link: Copy Share Link
+  copy_link_success: Link copied to clipboard
+  copy_link_failed: Failed to copy link
+  tags_title: Tag Management
+  tags_desc: '{count} tags total. Rename, merge duplicates, or delete unused tags.'
+  tags_search_placeholder: Filter tags...
+  tags_empty: No matching tags
+  tags_load_failed: Failed to load tags
+  tag_rename_merge: Rename / Merge
+  tag_rename_desc: Rename "{name}". Entering an existing tag name will automatically merge them.
+  tag_new_name_placeholder: New tag name
+  tag_merge_hint: Tag "{to}" already exists. Saving will merge all photos from "{from}" into "{to}".
+  tag_merge_action: Merge Tags
+  tag_rename_success: Tag renamed
+  tag_merge_success: Tags merged
+  tag_delete_confirm_title: Delete tag?
+  tag_delete_confirm_desc: Remove tag "{name}" from {count} photos. Photos themselves will not be deleted.
+  tag_delete_success: Tag deleted
+  config_title: Configuration & Status
+  config_desc: Inspect library statistics, AI fallback chain, and clear gallery cache
+  config_load_failed: Failed to load system status
+  clear_cache: Clear Cache
+  cache_cleared: Gallery cache cleared
+  cache_clear_failed: Failed to clear cache
+  stat_total_photos: Total Photos
+  stat_public_hidden: '{public} public • {hidden} hidden'
+  stat_favorites: Favorites
+  stat_missing_meta: Missing Metadata
+  stat_tags_albums: Tags / Albums
+  ai_chain_title: Server AI Chain (Auto-Fallback Order)
+  ai_chain_empty: No server AI providers configured
+  status_ready: Ready
+  status_unconfigured: Not Configured
+  storage_title: Storage & Database
+shortcuts:
+  title: Keyboard Shortcuts
+  desc: Navigate and manage your gallery faster
+  nav_photos: Previous / Next photo
+  open_help: Toggle keyboard shortcuts
+  admin_section: Admin Shortcuts
+  edit_current: Edit current photo (detail view)
+  favorite_current: Toggle favorite (detail view)
+  save_edit: Save edit dialog
+  shift_select: Range select in batch mode
+  exit_batch: Exit batch edit mode
 color_tone:
   warm: Warm
   golden: Golden Hour
@@ -247,6 +313,7 @@ search:
   placeholder: Search by title, description, location or tags...
   semantic_placeholder: Describe a scene (e.g. rainy neon street, warm backlit portrait)...
   semantic_toggle: AI Semantic Search
+  favorite_only: Favorites Only
   semantic_hint: Uses embeddings to match natural-language descriptions without exact keywords
   color_filter: Filter by Color Tone
   hint: Multi-keyword search supported, separate with spaces (e.g. Canon sunset)

@@ -44,10 +44,9 @@ const lensLink = computed(() => {
   return `${localPath('/lens')}/${encodeURIComponent(p.lensModel)}`
 })
 
-const { deletingPhoto, deletePhoto: _deletePhoto } = useDeletePhoto()
-const showDeletePopover = ref(false)
-function deletePhoto(id: string) {
-  _deletePhoto(id).then(() => emit('deleted', id)).finally(() => showDeletePopover.value = false)
+function handleMenuUpdated(updated: IPhoto) {
+  photo.value = updated
+  emit('update', updated)
 }
 </script>
 
@@ -99,32 +98,13 @@ function deletePhoto(id: string) {
           </div>
           <div v-if="!hideAction" class="ml--2.4 flex min-h-2 items-center">
             <slot name="action-button" />
-            <EditPhotoDialog
-              v-if="editable"
+            <AdminPhotoMenu
+              v-if="loggedIn && (editable || fullscreen)"
               :photo="photo"
-            >
-              <TooltipIconButton
-                v-if="loggedIn"
-                :label="$t('button.edit')"
-                icon="i-lucide-edit"
-                variant="ghost"
-                size="icon"
-              />
-            </EditPhotoDialog>
-            <DeleteConfirmPopover
-              v-if="loggedIn"
-              v-model:open="showDeletePopover"
-              :loading="deletingPhoto === photo.id"
-              @confirm="loggedIn && deletePhoto(photo.id)"
-            >
-              <TooltipIconButton
-                :label="$t('button.delete')"
-                icon="i-lucide-trash"
-                variant="ghost"
-                size="icon"
-                @click="showDeletePopover = true"
-              />
-            </DeleteConfirmPopover>
+              :enable-shortcuts="fullscreen"
+              @updated="handleMenuUpdated"
+              @deleted="emit('deleted', $event)"
+            />
           </div>
         </div>
 

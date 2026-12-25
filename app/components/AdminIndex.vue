@@ -11,7 +11,7 @@ const { orderBy, order } = usePhotoSort()
 const { config: aiConfig, serverAIStatus, fetchServerAIStatus } = useAIConfig()
 const pStore = usePhotosStore()
 
-type FilterMode = 'all' | 'public' | 'hidden' | 'missingMeta'
+type FilterMode = 'all' | 'public' | 'hidden' | 'favorite' | 'missingMeta'
 type ViewMode = 'list' | 'grid'
 
 const searchInput = ref('')
@@ -27,6 +27,7 @@ const params = computed(() => {
     search?: string
     includeHidden?: boolean
     hidden?: boolean
+    favorite?: boolean
     missingMeta?: boolean
   } = {
     orderBy: orderBy.value,
@@ -47,6 +48,10 @@ const params = computed(() => {
     }
     else if (filterMode.value === 'public') {
       base.hidden = false
+    }
+    else if (filterMode.value === 'favorite') {
+      base.includeHidden = true
+      base.favorite = true
     }
     else if (filterMode.value === 'missingMeta') {
       base.includeHidden = true
@@ -83,13 +88,68 @@ function getPhotoThumbnail(photo: IPhoto): string {
   return path
 }
 
-// 单个共享编辑弹窗
+// 单个共享编辑弹窗（支持上一张/下一张连续编辑）
 const selectedPhoto = ref<IPhoto>()
 const editDialogOpen = ref(false)
+
+const selectedEditIndex = computed(() => {
+  if (!selectedPhoto.value)
+    return -1
+  return photos.value.findIndex(p => p.id === selectedPhoto.value?.id)
+})
+
+const canEditPrev = computed(() => selectedEditIndex.value > 0)
+const canEditNext = computed(() => selectedEditIndex.value >= 0 && selectedEditIndex.value < photos.value.length - 1)
+const editPositionLabel = computed(() => {
+  if (selectedEditIndex.value < 0)
+    return ''
+  return `${selectedEditIndex.value + 1} / ${photos.value.length}`
+})
 
 function openEditDialog(photo: IPhoto) {
   selectedPhoto.value = photo
   editDialogOpen.value = true
+}
+
+function editPrevPhoto() {
+  if (canEditPrev.value) {
+    selectedPhoto.value = photos.value[selectedEditIndex.value - 1]
+  }
+}
+
+function editNextPhoto() {
+  if (canEditNext.value) {
+    selectedPhoto.value = photos.value[selectedEditIndex.value + 1]
+  }
+}
+
+function isPhotoFavorite(photo: IPhoto): boolean {
+  return Boolean(photo.priorityOrder && photo.priorityOrder > 0)
+}
+
+// 单张切换精选星标
+const togglingFavoriteId = ref<string>()
+async function toggleFavorite(photo: IPhoto) {
+  if (!loggedIn.value || togglingFavoriteId.value)
+    return
+
+  const nextPriority = isPhotoFavorite(photo) ? 0 : 1
+  togglingFavoriteId.value = photo.id
+  try {
+    const updated = await $fetch<SerializeObject<APIDataPhoto>>(`/api/photos/${photo.id}`, {
+      method: 'PUT',
+      body: { priorityOrder: nextPriority },
+    })
+    pStore.updatePhoto(deserializePhoto(updated))
+    toast.success(nextPriority > 0 ? t('admin.toast_favorited') : t('admin.toast_unfavorited'))
+  }
+  catch (error: unknown) {
+    console.error(error)
+    toast.error(t('edit_photo.update_failed'))
+  }
+  finally {
+    togglingFavoriteId.value = undefined
+  }
 }
 
 // 单张切换公开/隐藏
@@ -118,9 +178,10 @@ async function toggleVisibility(photo: IPhoto) {
   }
 }
 
-// 批量选择状态（借鉴 exif-photo-blog Batch edit）
+// 批量选择状态（借鉴 exif-photo-blog Batch edit，支持 Shift 范围连选）
 const batchMode = ref(false)
 const selectedIds = ref<Set<string>>(new Set())
+const lastSelectedIndex = ref<number | null>(null)
 
 const selectedCount = computed(() => selectedIds.value.size)
 const selectedPhotos = computed(() => photos.value.filter(p => selectedIds.value.has(p.id)))
@@ -132,19 +193,54 @@ function toggleBatchMode() {
   batchMode.value = !batchMode.value
   if (!batchMode.value) {
     selectedIds.value = new Set()
+    lastSelectedIndex.value = null
   }
 }
 
-function toggleSelectPhoto(id: string) {
+function toggleSelectPhoto(id: string, event?: MouseEvent) {
+  const index = photos.value.findIndex(p => p.id === id)
   const next = new Set(selectedIds.value)
-  if (next.has(id)) {
-    next.delete(id)
+
+  if (event?.shiftKey && lastSelectedIndex.value !== null && index !== -1) {
+    const start = Math.min(lastSelectedIndex.value, index)
+    const end = Math.max(lastSelectedIndex.value, index)
+    const shouldSelect = !next.has(id)
+    for (let i = start; i <= end; i++) {
+      const target = photos.value[i]
+      if (!target)
+        continue
+      if (shouldSelect)
+        next.add(target.id)
+      else
+        next.delete(target.id)
+    }
   }
   else {
-    next.add(id)
+    if (next.has(id)) {
+      next.delete(id)
+    }
+    else {
+      next.add(id)
+    }
   }
+
+  lastSelectedIndex.value = index !== -1 ? index : null
   selectedIds.value = next
 }
+
+function handleAdminKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && batchMode.value && !editDialogOpen.value) {
+    toggleBatchMode()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleAdminKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleAdminKeydown)
+})
 
 function toggleSelectAll() {
   if (allLoadedSelected.value) {
@@ -249,6 +345,84 @@ async function batchSetVisibility(hidden: boolean) {
     else {
       toast.warning(t('admin.batch_partial_result', { success: successCount, failed: failCount }))
     }
+  }
+  finally {
+    batchActionLoading.value = false
+  }
+}
+
+// 批量设为精选/取消精选
+async function batchSetFavorite(favorite: boolean) {
+  if (!loggedIn.value || selectedPhotos.value.length === 0 || batchActionLoading.value)
+    return
+
+  batchActionLoading.value = true
+  let successCount = 0
+  let failCount = 0
+
+  try {
+    for (const photo of selectedPhotos.value) {
+      try {
+        const updated = await $fetch<SerializeObject<APIDataPhoto>>(`/api/photos/${photo.id}`, {
+          method: 'PUT',
+          body: { priorityOrder: favorite ? 1 : 0 },
+        })
+        pStore.updatePhoto(deserializePhoto(updated))
+        successCount++
+      }
+      catch (error) {
+        console.error(error)
+        failCount++
+      }
+    }
+
+    if (failCount === 0) {
+      toast.success(t(favorite ? 'admin.batch_fav_success' : 'admin.batch_unfav_success', { count: successCount }))
+    }
+    else {
+      toast.warning(t('admin.batch_partial_result', { success: successCount, failed: failCount }))
+    }
+  }
+  finally {
+    batchActionLoading.value = false
+  }
+}
+
+// 批量移入相册
+const batchAlbumDialogOpen = ref(false)
+const availableAlbums = ref<Array<{ slug: string, title: string }>>([])
+const selectedAlbumSlug = ref('')
+
+async function openBatchAlbumDialog() {
+  batchAlbumDialogOpen.value = true
+  try {
+    const res = await $fetch<{ data?: Array<{ slug: string, title: string }> }>('/api/albums')
+    availableAlbums.value = res.data || []
+    if (availableAlbums.value.length > 0 && !selectedAlbumSlug.value) {
+      selectedAlbumSlug.value = availableAlbums.value[0]!.slug
+    }
+  }
+  catch (error) {
+    console.error(error)
+  }
+}
+
+async function confirmBatchAddAlbum() {
+  if (!loggedIn.value || !selectedAlbumSlug.value || selectedPhotos.value.length === 0)
+    return
+
+  batchActionLoading.value = true
+  try {
+    await $fetch(`/api/albums/${selectedAlbumSlug.value}/photos`, {
+      method: 'POST',
+      body: { photoIds: selectedPhotos.value.map(p => p.id) },
+    })
+    toast.success(t('admin.batch_album_success', { count: selectedPhotos.value.length }))
+    batchAlbumDialogOpen.value = false
+  }
+  catch (error: unknown) {
+    console.error(error)
+    toast.error(t('edit_photo.update_failed'))
   }
   finally {
     batchActionLoading.value = false
@@ -481,6 +655,7 @@ function resetFilters() {
             v-for="tab in ([
               { key: 'all', label: $t('admin.filter_all') },
               { key: 'public', label: $t('admin.filter_public') },
+              { key: 'favorite', label: $t('admin.filter_favorite') },
               { key: 'hidden', label: $t('admin.filter_hidden') },
               { key: 'missingMeta', label: $t('admin.filter_missing_meta') },
             ] as const)"
@@ -526,6 +701,26 @@ function resetFilters() {
         >
           <div class="i-lucide-tag mr-1" />
           <span>{{ $t('admin.batch_add_tags') }}</span>
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="selectedCount === 0 || batchActionLoading || Boolean(batchAIProgress)"
+          @click="openBatchAlbumDialog"
+        >
+          <div class="i-lucide-folder-plus mr-1" />
+          <span>{{ $t('admin.batch_add_album') }}</span>
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="selectedCount === 0 || batchActionLoading || Boolean(batchAIProgress)"
+          @click="batchSetFavorite(true)"
+        >
+          <div class="i-lucide-star text-amber-500 mr-1" />
+          <span>{{ $t('admin.batch_fav') }}</span>
         </Button>
 
         <Button
@@ -590,7 +785,7 @@ function resetFilters() {
         <button
           type="button"
           class="rounded-md bg-muted flex shrink-0 h-14 w-20 cursor-pointer items-center justify-center relative overflow-hidden"
-          @click="batchMode ? toggleSelectPhoto(photo.id) : openEditDialog(photo)"
+          @click="batchMode ? toggleSelectPhoto(photo.id, $event) : openEditDialog(photo)"
         >
           <img
             v-if="getPhotoThumbnail(photo)"
@@ -611,12 +806,16 @@ function resetFilters() {
         <!-- 文本信息 -->
         <div
           class="flex-1 min-w-0 cursor-pointer"
-          @click="batchMode ? toggleSelectPhoto(photo.id) : openEditDialog(photo)"
+          @click="batchMode ? toggleSelectPhoto(photo.id, $event) : openEditDialog(photo)"
         >
           <div class="flex flex-wrap gap-2 items-center">
             <span class="font-medium truncate">
               {{ photo.title || $t('upload_photo.untitled') }}
             </span>
+            <Badge v-if="isPhotoFavorite(photo)" variant="outline" class="text-[11px] text-amber-500 px-1.5 py-0 border-amber-500/40">
+              <div class="i-lucide-star mr-0.5 size-3" />
+              {{ $t('admin.favorite_badge') }}
+            </Badge>
             <Badge v-if="photo.hidden" variant="secondary" class="text-[11px] px-1.5 py-0">
               {{ $t('admin.hidden_badge') }}
             </Badge>
@@ -643,6 +842,16 @@ function resetFilters() {
 
         <!-- 快捷操作按钮（桌面和移动端均常显可达） -->
         <div class="flex shrink-0 gap-1 items-center">
+          <TooltipIconButton
+            :icon="isPhotoFavorite(photo) ? 'i-lucide-star text-amber-500' : 'i-lucide-star'"
+            :label="isPhotoFavorite(photo) ? $t('admin.action_unfav') : $t('admin.action_fav')"
+            variant="ghost"
+            size="icon"
+            class="h-8 w-8"
+            :loading="togglingFavoriteId === photo.id"
+            :disabled="!loggedIn"
+            @click="toggleFavorite(photo)"
+          />
           <TooltipIconButton
             :icon="photo.hidden ? 'i-lucide-eye' : 'i-lucide-eye-off'"
             :label="photo.hidden ? $t('admin.action_show') : $t('admin.action_hide')"
@@ -712,6 +921,16 @@ function resetFilters() {
               size="icon"
               variant="secondary"
               class="h-7 w-7 shadow-sm"
+              :disabled="!loggedIn || togglingFavoriteId === photo.id"
+              :title="isPhotoFavorite(photo) ? $t('admin.action_unfav') : $t('admin.action_fav')"
+              @click.stop="toggleFavorite(photo)"
+            >
+              <div class="i-lucide-star size-3.5" :class="{ 'text-amber-500': isPhotoFavorite(photo) }" />
+            </Button>
+            <Button
+              size="icon"
+              variant="secondary"
+              class="h-7 w-7 shadow-sm"
               :disabled="!loggedIn || togglingVisibilityId === photo.id"
               :title="photo.hidden ? $t('admin.action_show') : $t('admin.action_hide')"
               @click.stop="toggleVisibility(photo)"
@@ -749,7 +968,7 @@ function resetFilters() {
             ]"
             :alt="photo.semanticDescription || photo.caption || photo.title"
             loading="lazy"
-            @click="batchMode ? toggleSelectPhoto(photo.id) : openEditDialog(photo)"
+            @click="batchMode ? toggleSelectPhoto(photo.id, $event) : openEditDialog(photo)"
           >
         </div>
 
@@ -802,11 +1021,55 @@ function resetFilters() {
       </div>
     </div>
 
-    <!-- 页面级单个共享编辑弹窗 -->
+    <!-- 页面级单个共享编辑弹窗（支持连续编辑） -->
     <EditPhotoDialog
       v-model:open="editDialogOpen"
       :photo="selectedPhoto"
+      :can-prev="canEditPrev"
+      :can-next="canEditNext"
+      :position-label="editPositionLabel"
+      @prev="editPrevPhoto"
+      @next="editNextPhoto"
     />
+
+    <!-- 批量加入相册弹窗 -->
+    <Dialog v-model:open="batchAlbumDialogOpen">
+      <DialogContent class="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{{ $t('admin.batch_add_album') }}</DialogTitle>
+          <DialogDescription>
+            {{ $t('admin.batch_add_album_desc', { count: selectedCount }) }}
+          </DialogDescription>
+        </DialogHeader>
+        <div class="py-2">
+          <Select v-if="availableAlbums.length > 0" v-model="selectedAlbumSlug">
+            <SelectTrigger>
+              <SelectValue :placeholder="$t('admin.select_album_placeholder')" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="album in availableAlbums" :key="album.slug" :value="album.slug">
+                {{ album.title }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p v-else class="text-sm text-muted-foreground">
+            {{ $t('admin.no_albums_available') }}
+          </p>
+        </div>
+        <DialogFooter class="gap-2">
+          <Button variant="outline" :disabled="batchActionLoading" @click="batchAlbumDialogOpen = false">
+            {{ $t('edit_photo.cancel') }}
+          </Button>
+          <ProButton
+            :loading="batchActionLoading"
+            :disabled="!selectedAlbumSlug || availableAlbums.length === 0"
+            @click="confirmBatchAddAlbum"
+          >
+            {{ $t('ai_config.save') }}
+          </ProButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 
     <!-- 全库历史照片一键 AI 补全弹窗 -->
     <AdminAIBackfillDialog

@@ -1,8 +1,22 @@
 <script setup lang="ts">
 import type { SerializeObject } from 'nitropack'
 
-const { photo } = defineProps<{
+const {
+  photo,
+  canPrev = false,
+  canNext = false,
+  positionLabel,
+} = defineProps<{
   photo: IPhoto | undefined
+  canPrev?: boolean
+  canNext?: boolean
+  positionLabel?: string
+}>()
+
+const emit = defineEmits<{
+  prev: []
+  next: []
+  saved: [photo: IPhoto]
 }>()
 
 const open = defineModel<boolean>('open')
@@ -21,6 +35,34 @@ const assigningAlbum = ref(false)
 
 const canUseAI = computed(() => {
   return Boolean(aiConfig.value.enabled || serverAIStatus.value.configured)
+})
+
+const isFavorite = computed({
+  get: () => Boolean(editedPhoto.value?.priorityOrder && editedPhoto.value.priorityOrder > 0),
+  set: (val: boolean) => {
+    if (editedPhoto.value) {
+      editedPhoto.value.priorityOrder = val ? 1 : 0
+    }
+  },
+})
+
+function handleDialogKeydown(event: KeyboardEvent) {
+  if (!open.value)
+    return
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    if (loggedIn.value && !isSaving.value && !isGeneratingAI.value) {
+      saveChanges(false)
+    }
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleDialogKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleDialogKeydown)
 })
 
 watch(() => photo, (val) => {
@@ -183,7 +225,7 @@ function buildUpdatePayload(target: IPhoto) {
   return payload
 }
 
-async function saveChanges() {
+async function saveChanges(advanceNext = false) {
   if (!editedPhoto.value)
     return
 
@@ -194,11 +236,18 @@ async function saveChanges() {
       body: buildUpdatePayload(editedPhoto.value),
     })
 
-    pStore.updatePhoto(deserializePhoto(updated))
+    const deserialized = deserializePhoto(updated)
+    pStore.updatePhoto(deserialized)
+    emit('saved', deserialized)
 
     toast.success(t('edit_photo.update_success'))
 
-    open.value = false
+    if (advanceNext && canNext) {
+      emit('next')
+    }
+    else {
+      open.value = false
+    }
   }
   catch (error: unknown) {
     console.error(error)
@@ -219,10 +268,42 @@ async function saveChanges() {
       <slot />
     </DialogTrigger>
     <DialogContent class="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[90dvh] max-w-[90dvw] sm:max-w-[90dvw] xl:max-w-300">
-      <DialogHeader class="pr-8 flex flex-row gap-2 items-center justify-between">
-        <DialogTitle>{{ $t('edit_photo.title') }}</DialogTitle>
+      <DialogHeader class="pr-8 flex flex-row flex-wrap gap-2 items-center justify-between">
+        <div class="flex gap-2 items-center">
+          <DialogTitle>{{ $t('edit_photo.title') }}</DialogTitle>
+          <div v-if="canPrev || canNext" class="flex gap-1 items-center">
+            <Button
+              variant="outline"
+              size="icon"
+              class="h-7 w-7"
+              :disabled="!canPrev || isSaving"
+              :title="$t('edit_photo.prev_photo')"
+              @click="emit('prev')"
+            >
+              <div class="i-lucide-chevron-left size-4" />
+            </Button>
+            <span v-if="positionLabel" class="text-xs text-muted-foreground font-mono px-1">
+              {{ positionLabel }}
+            </span>
+            <Button
+              variant="outline"
+              size="icon"
+              class="h-7 w-7"
+              :disabled="!canNext || isSaving"
+              :title="$t('edit_photo.next_photo')"
+              @click="emit('next')"
+            >
+              <div class="i-lucide-chevron-right size-4" />
+            </Button>
+          </div>
+        </div>
         <div v-if="editedPhoto" class="flex flex-wrap gap-3 items-center">
-          <label class="text-sm flex gap-2 cursor-pointer select-none items-center">
+          <label class="text-sm flex gap-1.5 cursor-pointer select-none items-center">
+            <Checkbox v-model="isFavorite" />
+            <div class="i-lucide-star size-3.5" :class="isFavorite ? 'text-amber-500' : 'text-muted-foreground'" />
+            <span>{{ $t('edit_photo.favorite_photo') }}</span>
+          </label>
+          <label class="text-sm flex gap-1.5 cursor-pointer select-none items-center">
             <Checkbox v-model="editedPhoto.hidden" />
             <span>{{ $t('edit_photo.hide_photo') }}</span>
           </label>
@@ -279,16 +360,26 @@ async function saveChanges() {
           <UploadPhotoForm v-model="editedPhoto" />
         </Card>
       </div>
-      <DialogFooter class="flex flex-row gap-4 items-center justify-center">
+      <DialogFooter class="flex flex-row flex-wrap gap-3 items-center justify-center">
         <Button variant="outline" :disabled="isSaving" @click="open = false">
           {{ $t('edit_photo.cancel') }}
         </Button>
         <ProButton
+          :variant="canNext ? 'outline' : 'default'"
           :loading="isSaving"
           :disabled="!loggedIn || isGeneratingAI"
-          @click="loggedIn && saveChanges()"
+          @click="loggedIn && saveChanges(false)"
         >
           {{ $t('edit_photo.save_changes') }}
+        </ProButton>
+        <ProButton
+          v-if="canNext"
+          :loading="isSaving"
+          :disabled="!loggedIn || isGeneratingAI"
+          @click="loggedIn && saveChanges(true)"
+        >
+          <span>{{ $t('edit_photo.save_and_next') }}</span>
+          <div class="i-lucide-arrow-right ml-1" />
         </ProButton>
       </DialogFooter>
     </DialogContent>

@@ -1,5 +1,5 @@
 import { db } from '@nuxthub/db'
-import { and, asc, desc, eq, inArray, isNull, like, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, like, or, sql } from 'drizzle-orm'
 import { PHOTO_COLOR_TONES } from '~~/shared/utils/ai-analysis'
 import { setGalleryPhotosCacheHeaders } from '../../utils/cache'
 
@@ -15,6 +15,7 @@ export default eventHandler(async (event) => {
     lens,
     search,
     color,
+    favorite,
     album: albumSlug,
     includeHidden,
     hidden,
@@ -103,6 +104,10 @@ export default eventHandler(async (event) => {
         ),
       )
     }
+  }
+
+  if (favorite === 'true' || favorite === '1') {
+    conditions.push(gt(schema.photo.priorityOrder, 0))
   }
 
   if (isAdmin && missingMeta === 'true') {

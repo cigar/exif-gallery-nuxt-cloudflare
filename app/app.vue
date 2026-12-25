@@ -50,6 +50,7 @@ useSeoMeta({
   <NuxtLoadingIndicator color="oklch(var(--primary))" />
   <div class="min-h-[100dvh] relative">
     <Sonner :visible-toasts="20" position="top-right" />
+    <KeyboardShortcutsDialog />
     <TooltipProvider :delay-duration="0" disable-closing-trigger>
       <NuxtLayout>
         <NuxtPage />

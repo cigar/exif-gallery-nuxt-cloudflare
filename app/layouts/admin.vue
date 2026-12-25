@@ -7,9 +7,17 @@ const links = computed(() => [{
   to: localePath('/admin'),
   tooltip: t('header.admin_dashboard'),
 }, {
+  icon: 'i-lucide-tags',
+  to: localePath('/admin/tags'),
+  tooltip: t('header.admin_tags'),
+}, {
   icon: 'i-lucide-upload',
   to: localePath('/admin/upload'),
   tooltip: t('header.admin_upload'),
+}, {
+  icon: 'i-lucide-sliders-horizontal',
+  to: localePath('/admin/config'),
+  tooltip: t('header.admin_config'),
 }])
 </script>
 

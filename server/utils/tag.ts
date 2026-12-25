@@ -5,10 +5,7 @@ export async function processPhotoTags(photoId: string, tags: string | null | un
   if (tags === undefined || tags === null)
     return
 
-  const tagNames = tags.split(',').map(t => t.trim()).filter(Boolean)
-
-  if (tagNames.length === 0)
-    return
+  const tagNames = Array.from(new Set(tags.split(',').map(t => t.trim()).filter(Boolean)))
 
   // Get current photo tags for decrementing counts
   const currentPhotoTags = await db.query.photoTag.findMany({
@@ -17,6 +14,17 @@ export async function processPhotoTags(photoId: string, tags: string | null | un
 
   // Get the tag IDs that need to be decremented
   const tagIdsToDecrement = currentPhotoTags.map(pt => pt.tagId)
+
+  if (tagNames.length === 0) {
+    if (currentPhotoTags.length > 0) {
+      await db.delete(schema.photoTag)
+        .where(eq(schema.photoTag.photoId, photoId))
+      await db.update(schema.tag)
+        .set({ photoCount: sql`max(${schema.tag.photoCount} - 1, 0)` })
+        .where(inArray(schema.tag.id, tagIdsToDecrement))
+    }
+    return
+  }
 
   // First, find all existing tags in one query
   const existingTags = await db.query.tag.findMany({

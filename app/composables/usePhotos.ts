@@ -8,6 +8,7 @@ export function usePhotosInfinite(params?: MaybeRef<{
   lens?: string
   search?: string
   color?: string
+  favorite?: boolean
   semantic?: boolean
   includeHidden?: boolean
   hidden?: boolean
