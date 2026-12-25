@@ -68,11 +68,12 @@ export function getServerAICandidates(event: H3Event): ServerAICandidate[] {
     || process.env.NUXT_OPENAI_API_KEY
     || process.env.OPENAI_API_KEY
     || '',
-  ).trim()
+  ).trim().replace(/^Bearer\s+/i, '').trim()
 
   const openaiBaseUrl = String(
     runtimeConfig.openaiBaseUrl
     || process.env.NUXT_OPENAI_BASE_URL
+    || process.env.NUXT_OLLAMA_URL
     || process.env.OPENAI_BASE_URL
     || DEFAULT_OPENAI_BASE_URL,
   ).trim()
