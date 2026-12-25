@@ -377,6 +377,10 @@ share_card:
   render_failed: 生成分享卡片失败
   download: 保存图片
   share: 系统分享
+mobile:
+  density_compact: 切换为 3 列紧凑方格
+  density_justified: 切换为等高舒展图墙
+  back_to_top: 回到顶部
 color_tone:
   warm: 暖色
   golden: 金色日落

@@ -93,20 +93,25 @@ watch(() => route.name, (routeName) => {
     </nav>
   </header>
 
-  <!-- 移动端原生风格底部固定导航栏（非全屏详情页显示，支持 iPhone 安全区） -->
+  <!-- 移动端原生风格底部固定导航栏（带激活胶囊高亮 + iPhone 安全区） -->
   <nav
     v-if="!fullscreen && links.length > 0"
-    class="pb-[env(safe-area-inset-bottom)] border-t bg-background/90 flex w-full inset-x-0 bottom-0 fixed z-50 backdrop-blur-md md:hidden"
+    class="pb-[env(safe-area-inset-bottom)] border-t border-border/50 bg-background/90 flex w-full inset-x-0 bottom-0 fixed z-50 backdrop-blur-md md:hidden"
   >
     <NuxtLink
       v-for="link in links"
       :key="`mobile-${link.to}`"
       :to="link.to"
-      class="text-muted-foreground px-1 py-2 flex flex-1 flex-col gap-0.5 min-w-0 transition-colors items-center justify-center data-[active=true]:text-primary"
+      class="group text-muted-foreground px-1 py-1.5 flex flex-1 flex-col gap-0.5 min-w-0 transition-colors items-center justify-center touch-manipulation data-[active=true]:text-primary"
       :data-active="path === link.to"
     >
-      <div :class="link.icon" class="size-5" />
-      <span class="text-[10px] leading-tight max-w-full truncate">
+      <span
+        class="px-3.5 py-1 rounded-full flex transition-colors items-center justify-center"
+        :class="path === link.to ? 'bg-primary/12 text-primary' : ''"
+      >
+        <div :class="link.icon" class="size-4.5" />
+      </span>
+      <span class="text-[10px] leading-tight font-medium max-w-full truncate">
         {{ link.tooltip }}
       </span>
     </NuxtLink>

@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
   clearSlideshowTimer()
 })
 
-// 移动端滑动支持
+// 移动端滑动支持：左右切图 + 向下轻滑返回图墙
 const imageContainerRef = ref<HTMLElement>()
 const { isSwiping, direction } = useSwipe(imageContainerRef, {
   threshold: 50,
@@ -329,8 +329,25 @@ const { isSwiping, direction } = useSwipe(imageContainerRef, {
     else if (direction.value === 'right' && canGoPrev.value) {
       goPrev()
     }
+    else if (direction.value === 'down') {
+      if (import.meta.client && window.history.length > 1) {
+        router.back()
+      }
+      else {
+        navigateTo(localePath('/'))
+      }
+    }
   },
 })
+
+// 轻点屏幕空白/照片区域即时切换顶部导航与底部 EXIF 浮层显隐
+function handleSurfaceTap(event: MouseEvent) {
+  const target = event.target
+  if (target instanceof HTMLElement && target.closest('button, a, [role="dialog"], [role="menu"]')) {
+    return
+  }
+  idleState.value = !idleState.value
+}
 </script>
 
 <template>
@@ -338,6 +355,7 @@ const { isSwiping, direction } = useSwipe(imageContainerRef, {
     v-if="photo"
     ref="imageContainerRef"
     class="bg-white relative overflow-hidden h-dvh dark:bg-black"
+    @click="handleSurfaceTap"
   >
     <div
       v-if="hasContext"

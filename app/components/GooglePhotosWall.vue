@@ -23,11 +23,21 @@ function markLoaded(id: string) {
 
 // 响应式目标行高（手机紧凑、桌面舒展）
 const { width: windowWidth } = useWindowSize()
+const { y: scrollY } = useWindowScroll()
+const mobileCompactGrid = useLocalStorage('gp-mobile-compact-grid', false)
+
+const showBackToTop = computed(() => scrollY.value > 700)
+function scrollToTop() {
+  if (import.meta.client) {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
 const targetRowHeight = computed(() => {
   if (!import.meta.client)
     return 220
   if (windowWidth.value < 640)
-    return 140
+    return 145
   if (windowWidth.value < 1024)
     return 185
   return 235
@@ -147,35 +157,47 @@ function setQuickFilter(next: { tag?: string, favorite?: boolean }) {
   <div class="w-full">
     <!-- 顶部极简横向胶囊筛选条（Google Photos 风格，轻盈不占位） -->
     <div
-      v-if="showFilterBar && (topTags.length > 0 || favoriteOnly || activeTag)"
-      class="no-scrollbar px-2 pb-1 pt-2 flex flex-nowrap gap-1.5 items-center overflow-x-auto sm:px-4"
+      v-if="showFilterBar"
+      class="px-2 pb-1 pt-2 flex gap-2 items-center justify-between sm:px-4"
     >
+      <div class="no-scrollbar flex flex-1 flex-nowrap gap-1.5 min-w-0 items-center overflow-x-auto">
+        <button
+          type="button"
+          class="text-xs px-3 py-1.5 rounded-full shrink-0 transition-colors touch-manipulation sm:py-1"
+          :class="!activeTag && !favoriteOnly ? 'bg-foreground text-background font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'"
+          @click="setQuickFilter({ tag: '', favorite: false })"
+        >
+          {{ $t('admin.filter_all') }}
+        </button>
+        <button
+          type="button"
+          class="text-xs px-3 py-1.5 rounded-full flex shrink-0 gap-1 transition-colors items-center touch-manipulation sm:py-1"
+          :class="favoriteOnly ? 'bg-foreground text-background font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'"
+          @click="setQuickFilter({ favorite: !favoriteOnly })"
+        >
+          <div class="i-lucide-star size-3" :class="favoriteOnly ? 'text-amber-400' : 'text-amber-500'" />
+          <span>{{ $t('admin.filter_favorite') }}</span>
+        </button>
+        <button
+          v-for="tag in topTags"
+          :key="tag.name"
+          type="button"
+          class="text-xs px-3 py-1.5 rounded-full shrink-0 transition-colors touch-manipulation sm:py-1"
+          :class="activeTag === tag.name ? 'bg-foreground text-background font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'"
+          @click="setQuickFilter({ tag: activeTag === tag.name ? '' : tag.name })"
+        >
+          {{ tag.name }}
+        </button>
+      </div>
+
+      <!-- 手机端网格密度切换（等高舒展图墙 vs 3列紧凑方格） -->
       <button
         type="button"
-        class="text-xs px-3 py-1 rounded-full shrink-0 transition-colors"
-        :class="!activeTag && !favoriteOnly ? 'bg-foreground text-background font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'"
-        @click="setQuickFilter({ tag: '', favorite: false })"
+        class="text-muted-foreground p-1.5 rounded-full bg-muted/70 flex shrink-0 transition-transform items-center justify-center touch-manipulation sm:hidden active:scale-95"
+        :title="mobileCompactGrid ? $t('mobile.density_justified') : $t('mobile.density_compact')"
+        @click="mobileCompactGrid = !mobileCompactGrid"
       >
-        {{ $t('admin.filter_all') }}
-      </button>
-      <button
-        type="button"
-        class="text-xs px-3 py-1 rounded-full flex shrink-0 gap-1 transition-colors items-center"
-        :class="favoriteOnly ? 'bg-foreground text-background font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'"
-        @click="setQuickFilter({ favorite: !favoriteOnly })"
-      >
-        <div class="i-lucide-star size-3" :class="favoriteOnly ? 'text-amber-400' : 'text-amber-500'" />
-        <span>{{ $t('admin.filter_favorite') }}</span>
-      </button>
-      <button
-        v-for="tag in topTags"
-        :key="tag.name"
-        type="button"
-        class="text-xs px-3 py-1 rounded-full shrink-0 transition-colors"
-        :class="activeTag === tag.name ? 'bg-foreground text-background font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'"
-        @click="setQuickFilter({ tag: activeTag === tag.name ? '' : tag.name })"
-      >
-        {{ tag.name }}
+        <div :class="mobileCompactGrid ? 'i-lucide-rows-2' : 'i-lucide-grid-3x3'" class="size-4" />
       </button>
     </div>
 
@@ -192,14 +214,45 @@ function setQuickFilter(next: { tag?: string, favorite?: boolean }) {
           </span>
         </div>
 
+        <!-- 手机端 3 列紧凑方格模式（快速找图） -->
+        <div v-if="mobileCompactGrid" class="gap-[2px] grid grid-cols-3 sm:hidden">
+          <NuxtLinkLocale
+            v-for="photo in group.photos"
+            :key="`compact-${photo.id}`"
+            :to="`/p/${photo.id}`"
+            class="bg-muted/60 aspect-square block relative overflow-hidden touch-manipulation active:opacity-80"
+            @click="currentPhoto = photo.id"
+          >
+            <img
+              v-if="getPhotoSrc(photo)"
+              :src="getPhotoSrc(photo)"
+              :alt="photo.semanticDescription || photo.caption || photo.title || photo.fileName"
+              loading="lazy"
+              decoding="async"
+              class="h-full w-full transition-opacity duration-300 object-cover"
+              :class="loadedIds.has(photo.id) ? 'opacity-100' : 'opacity-0'"
+              @load="markLoaded(photo.id)"
+            >
+            <div
+              v-if="photo.priorityOrder && photo.priorityOrder > 0"
+              class="text-amber-400 pointer-events-none right-1 top-1 absolute drop-shadow"
+            >
+              <div class="i-lucide-star size-3 fill-current" />
+            </div>
+          </NuxtLinkLocale>
+        </div>
+
         <!-- 等高自适应无缝行（Justified Grid） -->
-        <div class="gp-justified-row flex flex-wrap gap-[3px] sm:gap-1">
+        <div
+          class="gp-justified-row flex flex-wrap gap-[3px] sm:gap-1"
+          :class="{ 'hidden sm:flex': mobileCompactGrid }"
+        >
           <NuxtLinkLocale
             v-for="photo in group.photos"
             :key="photo.id"
             :to="`/p/${photo.id}`"
             :style="getPhotoTileStyle(photo)"
-            class="group rounded-[2px] bg-muted/60 block relative overflow-hidden sm:rounded-[3px]"
+            class="group rounded-[2px] bg-muted/60 block transition-transform duration-150 relative overflow-hidden touch-manipulation sm:rounded-[3px] active:scale-[0.985]"
             @click="currentPhoto = photo.id"
           >
             <!-- 真实宽高比占位，彻底消除加载抖动 (CLS = 0) -->
@@ -245,6 +298,26 @@ function setQuickFilter(next: { tag?: string, favorite?: boolean }) {
         <Skeleton v-for="i in 8" :key="i" class="rounded-[3px] w-full aspect-[4/3]" />
       </div>
     </div>
+
+    <!-- 优雅浮动回到顶部按钮（适配底部 Tab Bar 安全距离） -->
+    <Transition
+      enter-active-class="transition duration-200 ease-out"
+      enter-from-class="opacity-0 translate-y-2 scale-90"
+      enter-to-class="opacity-100 translate-y-0 scale-100"
+      leave-active-class="transition duration-150 ease-in"
+      leave-from-class="opacity-100 translate-y-0 scale-100"
+      leave-to-class="opacity-0 translate-y-2 scale-90"
+    >
+      <button
+        v-if="showBackToTop"
+        type="button"
+        class="text-foreground p-2.5 border rounded-full bg-background/90 shadow-lg transition-transform bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 fixed z-40 backdrop-blur-md touch-manipulation hover:bg-muted active:scale-90 md:bottom-6"
+        :title="$t('mobile.back_to_top')"
+        @click="scrollToTop"
+      >
+        <div class="i-lucide-arrow-up size-4" />
+      </button>
+    </Transition>
   </div>
 </template>
 

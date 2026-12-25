@@ -380,7 +380,7 @@ async function saveChanges(advanceNext = false) {
     <DialogTrigger v-if="slots.default" as-child>
       <slot />
     </DialogTrigger>
-    <DialogContent class="p-0 flex flex-col gap-0 max-h-[92dvh] max-w-[calc(100vw-1rem)] w-[calc(100vw-1rem)] overflow-hidden lg:max-w-5xl sm:max-w-[92dvw]">
+    <DialogContent class="p-0 rounded-none flex flex-col gap-0 h-[100dvh] max-h-[100dvh] max-w-none w-screen overflow-hidden sm:rounded-lg lg:max-w-5xl sm:h-auto sm:max-h-[92dvh] sm:max-w-[92dvw] sm:w-[calc(100vw-1rem)]">
       <!-- 顶部极简标题栏 -->
       <DialogHeader class="px-4 py-3 pr-12 border-b flex flex-row flex-wrap gap-2 items-center justify-between sm:px-5">
         <div class="flex gap-2.5 items-center">
@@ -691,8 +691,8 @@ async function saveChanges(advanceNext = false) {
         </div>
       </div>
 
-      <!-- 底部状态与操作栏 -->
-      <DialogFooter class="px-4 py-3 border-t bg-muted/15 flex flex-row flex-wrap gap-2 items-center justify-between sm:px-5">
+      <!-- 底部状态与操作栏（手机端适配 iPhone 安全区） -->
+      <DialogFooter class="px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t bg-muted/15 flex flex-row flex-wrap gap-2 items-center justify-between sm:px-5 sm:pb-3">
         <div class="flex gap-2 items-center">
           <span class="text-xs text-muted-foreground font-mono hidden sm:inline">⌘/Ctrl + S</span>
           <Button

@@ -564,7 +564,10 @@ function resetFilters() {
 </script>
 
 <template>
-  <div class="mx-auto p-3 flex flex-col gap-3 max-w-7xl sm:p-4 sm:gap-4">
+  <div
+    class="mx-auto p-3 flex flex-col gap-3 max-w-7xl sm:p-4 sm:gap-4"
+    :class="{ 'pb-32 sm:pb-4': batchMode }"
+  >
     <!-- 紧凑管理顶部工具栏 -->
     <div class="p-3 border rounded-lg bg-card flex flex-col gap-3">
       <div class="flex flex-col gap-2 justify-between sm:flex-row sm:flex-wrap sm:items-center">
@@ -674,10 +677,10 @@ function resetFilters() {
       </div>
     </div>
 
-    <!-- 批量操作吸顶工具栏 -->
+    <!-- 批量操作工具栏：移动端悬浮在底部拇指区（Bottom Tab Bar 上方），桌面端吸顶 -->
     <div
       v-if="batchMode"
-      class="p-2.5 border border-primary/40 rounded-lg bg-background/95 flex flex-col gap-2 shadow-sm top-14 justify-between sticky z-40 backdrop-blur sm:p-3 sm:flex-row sm:flex-wrap sm:items-center"
+      class="p-2.5 border border-primary/40 rounded-xl bg-background/95 flex flex-col gap-2 shadow-lg inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] justify-between fixed z-45 backdrop-blur-md touch-manipulation sm:p-3 sm:rounded-lg sm:flex-row sm:flex-wrap sm:shadow-sm sm:items-center sm:inset-x-auto sm:bottom-auto sm:top-14 sm:sticky sm:z-40"
     >
       <div class="flex flex-wrap gap-2 items-center justify-between sm:justify-start">
         <div class="flex gap-2 items-center">

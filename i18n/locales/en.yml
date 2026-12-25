@@ -377,6 +377,10 @@ share_card:
   render_failed: Failed to render share card
   download: Download PNG
   share: Share
+mobile:
+  density_compact: Switch to 3-column compact grid
+  density_justified: Switch to justified timeline wall
+  back_to_top: Back to top
 color_tone:
   warm: Warm
   golden: Golden Hour
