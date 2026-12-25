@@ -20,7 +20,7 @@ const description = config.public.description || t('description')
 useHead({
   title,
   meta: [
-    { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+    { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
     { key: 'theme-color', name: 'theme-color', content: themeColor.value },
     { name: 'description', content: description },
   ],
@@ -48,7 +48,7 @@ useSeoMeta({
 
 <template>
   <NuxtLoadingIndicator color="oklch(var(--primary))" />
-  <div class="min-h-[100dvh] relative">
+  <div class="min-h-[100dvh] relative overflow-x-clip">
     <Sonner :visible-toasts="20" position="top-right" />
     <KeyboardShortcutsDialog />
     <TooltipProvider :delay-duration="0" disable-closing-trigger>

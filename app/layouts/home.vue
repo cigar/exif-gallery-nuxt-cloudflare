@@ -31,5 +31,7 @@ const links = computed(() => [
     :links="links"
     :show-admin="true"
   />
-  <slot />
+  <div class="pb-16 md:pb-0">
+    <slot />
+  </div>
 </template>

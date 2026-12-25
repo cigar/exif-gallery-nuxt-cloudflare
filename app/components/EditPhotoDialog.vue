@@ -267,7 +267,7 @@ async function saveChanges(advanceNext = false) {
     <DialogTrigger v-if="slots.default" as-child>
       <slot />
     </DialogTrigger>
-    <DialogContent class="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[90dvh] max-w-[90dvw] sm:max-w-[90dvw] xl:max-w-300">
+    <DialogContent class="p-4 grid-rows-[auto_minmax(0,1fr)_auto] max-h-[92dvh] max-w-[calc(100vw-1rem)] w-[calc(100vw-1rem)] sm:p-6 sm:max-w-[90dvw] xl:max-w-300">
       <DialogHeader class="pr-8 flex flex-row flex-wrap gap-2 items-center justify-between">
         <div class="flex gap-2 items-center">
           <DialogTitle>{{ $t('edit_photo.title') }}</DialogTitle>
@@ -320,7 +320,7 @@ async function saveChanges(advanceNext = false) {
           </ProButton>
         </div>
       </DialogHeader>
-      <div class="mx--6 px-6 overflow-y-auto">
+      <div class="mx--4 px-4 overflow-y-auto sm:mx--6 sm:px-6">
         <div
           v-if="aiInsights && (aiInsights.colorTone || aiInsights.mood || aiInsights.suggestedAlbumSlug)"
           class="mb-3 p-2.5 border rounded-lg bg-muted/40 flex flex-wrap gap-2 items-center justify-between"
@@ -349,14 +349,14 @@ async function saveChanges(advanceNext = false) {
         <section class="mb-4 relative">
           <PhotoItem
             v-if="editedPhoto"
-            class="min-h-60"
+            class="min-h-40 sm:min-h-60"
             :photo="editedPhoto"
             :logged-in="true"
             mini
             hide-action
           />
         </section>
-        <Card v-if="editedPhoto" :key="editedPhoto.id" class="p-4">
+        <Card v-if="editedPhoto" :key="editedPhoto.id" class="p-3 sm:p-4">
           <UploadPhotoForm v-model="editedPhoto" />
         </Card>
       </div>

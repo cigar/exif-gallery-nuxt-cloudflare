@@ -37,19 +37,22 @@ watch(() => route.name, (routeName) => {
 
 <template>
   <header
-    class="px-4 border-b border-dashed bg-background/60 flex h-12 w-full transition-transform duration-300 items-center top-0 justify-between z-50 backdrop-blur"
-    :class="fullscreen ? (idle ? 'absolute -translate-y-full op-0 pointer-events-none' : 'absolute translate-y-0 op-100') : 'sticky'"
+    class="px-3 border-b border-dashed bg-background/80 flex h-12 w-full transition-transform duration-300 items-center top-0 justify-between z-50 backdrop-blur sm:px-4"
+    :class="fullscreen ? (idle ? 'fixed -translate-y-full op-0 pointer-events-none' : 'fixed translate-y-0 op-100') : 'sticky'"
   >
-    <nav div class="flex flex-auto gap-2 min-w-0 items-center justify-items-start">
-      <NuxtLinkLocale to="/" class="font-medium flex-[0_1_auto] min-w-0 truncate">
+    <!-- 左侧：Logo + 标题 + 搜索 -->
+    <nav class="flex gap-1.5 min-w-0 items-center md:flex-1 sm:gap-2">
+      <NuxtLinkLocale to="/" class="font-medium flex shrink-0 items-center">
         <Logo class="text-primary op-80 size-6" />
       </NuxtLinkLocale>
-      <NuxtLinkLocale to="/" class="font-medium flex-[0_1_auto] min-w-0 truncate lt-md:hidden">
+      <NuxtLinkLocale to="/" class="font-medium max-w-36 min-w-0 truncate lt-sm:text-sm sm:max-w-none">
         {{ config.public.title || $t('title') }}
       </NuxtLinkLocale>
       <HeaderSearchButton v-if="showSearchButton" />
     </nav>
-    <nav div class="flex flex-auto min-w-0 items-center justify-items-start">
+
+    <!-- 中间：桌面端导航链接（移动端移至底部 Bottom Tab Bar，避免顶栏挤压） -->
+    <nav class="flex-1 gap-1 min-w-0 hidden items-center justify-center md:flex">
       <TooltipIconButton
         v-for="link in links"
         :key="link.to"
@@ -57,18 +60,20 @@ watch(() => route.name, (routeName) => {
       >
         <NuxtLink
           :to="link.to"
-          class="text-sm font-medium px-4 text-center rounded-md flex h-7 transition-colors items-center justify-center data-[active=true]:text-primary hover:text-primary data-[active=true]:bg-muted"
+          class="text-sm font-medium px-3.5 text-center rounded-md flex h-8 transition-colors items-center justify-center data-[active=true]:text-primary hover:text-primary data-[active=true]:bg-muted"
           :data-active="path === link.to"
         >
           <div :class="link.icon" />
         </NuxtLink>
       </TooltipIconButton>
     </nav>
-    <nav class="flex items-center">
-      <a href="/rss.xml" target="_blank" rel="noopener noreferrer">
+
+    <!-- 右侧：操作区 -->
+    <nav class="flex shrink-0 gap-0.5 items-center md:flex-1 sm:gap-1 md:justify-end">
+      <a href="/rss.xml" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex">
         <TooltipIconButton :label="$t('header.rss')" icon="i-lucide-rss op-50" variant="ghost" size="icon" />
       </a>
-      <a href="https://github.com/cigar/exif-gallery-nuxt-cloudflare" target="_blank" rel="noopener noreferrer">
+      <a href="https://github.com/cigar/exif-gallery-nuxt-cloudflare" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex">
         <TooltipIconButton :label="$t('header.github')" icon="i-lucide-github op-50" variant="ghost" size="icon" />
       </a>
       <NuxtLinkLocale v-if="showAdmin" to="/admin">
@@ -87,4 +92,23 @@ watch(() => route.name, (routeName) => {
       <ThemePopover class="flex-shrink-0" />
     </nav>
   </header>
+
+  <!-- 移动端原生风格底部固定导航栏（非全屏详情页显示，支持 iPhone 安全区） -->
+  <nav
+    v-if="!fullscreen && links.length > 0"
+    class="pb-[env(safe-area-inset-bottom)] border-t bg-background/90 flex w-full inset-x-0 bottom-0 fixed z-50 backdrop-blur-md md:hidden"
+  >
+    <NuxtLink
+      v-for="link in links"
+      :key="`mobile-${link.to}`"
+      :to="link.to"
+      class="text-muted-foreground px-1 py-2 flex flex-1 flex-col gap-0.5 min-w-0 transition-colors items-center justify-center data-[active=true]:text-primary"
+      :data-active="path === link.to"
+    >
+      <div :class="link.icon" class="size-5" />
+      <span class="text-[10px] leading-tight max-w-full truncate">
+        {{ link.tooltip }}
+      </span>
+    </NuxtLink>
+  </nav>
 </template>

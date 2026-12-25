@@ -225,7 +225,7 @@ function stopBackfill() {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="sm:max-w-xl">
+    <DialogContent class="p-4 max-w-[calc(100vw-1.5rem)] w-[calc(100vw-1.5rem)] sm:p-6 sm:max-w-xl">
       <DialogHeader>
         <DialogTitle class="flex gap-2 items-center">
           <div class="i-lucide-sparkles text-primary" />
@@ -238,7 +238,7 @@ function stopBackfill() {
 
       <div class="py-2 flex flex-col gap-4">
         <!-- 模式选择 -->
-        <div class="gap-2 grid grid-cols-2">
+        <div class="gap-2 grid grid-cols-1 sm:grid-cols-2">
           <button
             type="button"
             class="p-3 text-left border rounded-lg transition-colors"

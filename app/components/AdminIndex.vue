@@ -564,12 +564,12 @@ function resetFilters() {
 </script>
 
 <template>
-  <div class="mx-auto p-4 flex flex-col gap-4 max-w-7xl">
+  <div class="mx-auto p-3 flex flex-col gap-3 max-w-7xl sm:p-4 sm:gap-4">
     <!-- 紧凑管理顶部工具栏 -->
     <div class="p-3 border rounded-lg bg-card flex flex-col gap-3">
-      <div class="flex flex-wrap gap-2 items-center justify-between">
+      <div class="flex flex-col gap-2 justify-between sm:flex-row sm:flex-wrap sm:items-center">
         <!-- 搜索框 -->
-        <div class="flex-1 max-w-md min-w-52 relative">
+        <div class="w-full relative sm:flex-1 sm:max-w-md sm:min-w-52">
           <div class="i-lucide-search text-muted-foreground pointer-events-none left-3 top-1/2 absolute -translate-y-1/2" />
           <Input
             v-model="searchInput"
@@ -649,8 +649,8 @@ function resetFilters() {
       </div>
 
       <!-- 筛选标签栏 + 数量概览 -->
-      <div class="flex flex-wrap gap-2 items-center justify-between">
-        <div class="flex flex-wrap gap-1.5 items-center">
+      <div class="flex gap-2 items-center justify-between">
+        <div class="pb-0.5 flex flex-nowrap gap-1.5 items-center overflow-x-auto -mb-0.5">
           <Button
             v-for="tab in ([
               { key: 'all', label: $t('admin.filter_all') },
@@ -661,14 +661,14 @@ function resetFilters() {
             ] as const)"
             :key="tab.key"
             size="sm"
-            class="text-xs px-2.5 h-7"
+            class="text-xs px-2.5 shrink-0 h-7"
             :variant="filterMode === tab.key ? 'default' : 'ghost'"
             @click="filterMode = tab.key"
           >
             {{ tab.label }}
           </Button>
         </div>
-        <span class="text-xs text-muted-foreground">
+        <span class="text-xs text-muted-foreground shrink-0">
           {{ $t('admin.loaded_count', { count: photos.length }) }}
         </span>
       </div>
@@ -677,22 +677,24 @@ function resetFilters() {
     <!-- 批量操作吸顶工具栏 -->
     <div
       v-if="batchMode"
-      class="p-3 border border-primary/40 rounded-lg bg-background/95 flex flex-wrap gap-2 shadow-sm items-center top-14 justify-between sticky z-40 backdrop-blur"
+      class="p-2.5 border border-primary/40 rounded-lg bg-background/95 flex flex-col gap-2 shadow-sm top-14 justify-between sticky z-40 backdrop-blur sm:p-3 sm:flex-row sm:flex-wrap sm:items-center"
     >
-      <div class="flex flex-wrap gap-2 items-center">
-        <Button variant="outline" size="sm" @click="toggleSelectAll">
-          {{ allLoadedSelected ? $t('admin.deselect_all') : $t('admin.select_all') }}
-        </Button>
-        <span class="text-sm text-muted-foreground">
-          {{ $t('admin.selected_count', { count: selectedCount }) }}
-        </span>
-        <Badge v-if="batchAIProgress" variant="secondary" class="ml-1">
+      <div class="flex flex-wrap gap-2 items-center justify-between sm:justify-start">
+        <div class="flex gap-2 items-center">
+          <Button variant="outline" size="sm" @click="toggleSelectAll">
+            {{ allLoadedSelected ? $t('admin.deselect_all') : $t('admin.select_all') }}
+          </Button>
+          <span class="text-xs text-muted-foreground sm:text-sm">
+            {{ $t('admin.selected_count', { count: selectedCount }) }}
+          </span>
+        </div>
+        <Badge v-if="batchAIProgress" variant="secondary">
           <div class="i-lucide-loader-2 mr-1 animate-spin" />
           {{ $t('admin.batch_ai_progress', batchAIProgress) }}
         </Badge>
       </div>
 
-      <div class="flex flex-wrap gap-2 items-center">
+      <div class="pb-0.5 flex flex-nowrap gap-1.5 items-center overflow-x-auto -mb-0.5 sm:flex-wrap sm:gap-2">
         <Button
           variant="outline"
           size="sm"
@@ -766,82 +768,84 @@ function resetFilters() {
       </div>
     </div>
 
-    <!-- 列表视图（紧凑高信息密度，借鉴 exif-photo-blog） -->
+    <!-- 列表视图（桌面端紧凑单行，移动端上下两段不挤占标题） -->
     <div v-if="photos.length && viewMode === 'list'" class="border rounded-lg bg-card overflow-hidden divide-y">
       <div
         v-for="photo in photos"
         :key="photo.id"
-        class="p-3 flex gap-3 transition-colors items-center hover:bg-muted/40"
+        class="p-3 flex flex-col gap-2.5 transition-colors hover:bg-muted/40 sm:flex-row sm:gap-3 sm:items-center"
         :class="{ 'bg-primary/5': batchMode && selectedIds.has(photo.id) }"
       >
-        <Checkbox
-          v-if="batchMode"
-          :model-value="selectedIds.has(photo.id)"
-          class="shrink-0"
-          @update:model-value="toggleSelectPhoto(photo.id)"
-        />
+        <div class="flex flex-1 gap-3 min-w-0 items-center">
+          <Checkbox
+            v-if="batchMode"
+            :model-value="selectedIds.has(photo.id)"
+            class="shrink-0"
+            @update:model-value="toggleSelectPhoto(photo.id)"
+          />
 
-        <!-- 缩略图 -->
-        <button
-          type="button"
-          class="rounded-md bg-muted flex shrink-0 h-14 w-20 cursor-pointer items-center justify-center relative overflow-hidden"
-          @click="batchMode ? toggleSelectPhoto(photo.id, $event) : openEditDialog(photo)"
-        >
-          <img
-            v-if="getPhotoThumbnail(photo)"
-            :src="`/photos/${getPhotoThumbnail(photo)}`"
-            class="h-full w-full object-cover"
-            :class="{ 'opacity-50': photo.hidden }"
-            :alt="photo.semanticDescription || photo.caption || photo.title"
-            loading="lazy"
+          <!-- 缩略图 -->
+          <button
+            type="button"
+            class="rounded-md bg-muted flex shrink-0 h-14 w-20 cursor-pointer items-center justify-center relative overflow-hidden"
+            @click="batchMode ? toggleSelectPhoto(photo.id, $event) : openEditDialog(photo)"
           >
-          <span
-            v-if="photo.hidden"
-            class="text-[10px] text-white px-1 py-0.5 rounded bg-black/70 right-1 top-1 absolute"
-          >
-            <div class="i-lucide-eye-off size-3" />
-          </span>
-        </button>
-
-        <!-- 文本信息 -->
-        <div
-          class="flex-1 min-w-0 cursor-pointer"
-          @click="batchMode ? toggleSelectPhoto(photo.id, $event) : openEditDialog(photo)"
-        >
-          <div class="flex flex-wrap gap-2 items-center">
-            <span class="font-medium truncate">
-              {{ photo.title || $t('upload_photo.untitled') }}
+            <img
+              v-if="getPhotoThumbnail(photo)"
+              :src="`/photos/${getPhotoThumbnail(photo)}`"
+              class="h-full w-full object-cover"
+              :class="{ 'opacity-50': photo.hidden }"
+              :alt="photo.semanticDescription || photo.caption || photo.title"
+              loading="lazy"
+            >
+            <span
+              v-if="photo.hidden"
+              class="text-[10px] text-white px-1 py-0.5 rounded bg-black/70 right-1 top-1 absolute"
+            >
+              <div class="i-lucide-eye-off size-3" />
             </span>
-            <Badge v-if="isPhotoFavorite(photo)" variant="outline" class="text-[11px] text-amber-500 px-1.5 py-0 border-amber-500/40">
-              <div class="i-lucide-star mr-0.5 size-3" />
-              {{ $t('admin.favorite_badge') }}
-            </Badge>
-            <Badge v-if="photo.hidden" variant="secondary" class="text-[11px] px-1.5 py-0">
-              {{ $t('admin.hidden_badge') }}
-            </Badge>
-            <Badge v-if="!photo.title && !photo.tags" variant="outline" class="text-[11px] text-muted-foreground px-1.5 py-0">
-              {{ $t('admin.missing_meta_badge') }}
-            </Badge>
-          </div>
-          <p v-if="photo.caption" class="text-xs text-muted-foreground mt-0.5 truncate">
-            {{ photo.caption }}
-          </p>
-          <div class="text-xs text-muted-foreground mt-1 flex flex-wrap gap-x-3 gap-y-1 items-center">
-            <span class="font-mono">{{ formatCameraText(photo) }}</span>
-            <span v-if="photo.takenAt" class="font-mono hidden sm:inline">{{ formatDate(photo.takenAt) }}</span>
-            <div v-if="photo.tags" class="flex flex-wrap gap-1">
-              <Tag
-                v-for="tag in photo.tags.split(',').filter(Boolean)"
-                :key="tag"
-                :label="tag"
-                class="text-xs"
-              />
+          </button>
+
+          <!-- 文本信息 -->
+          <div
+            class="flex-1 min-w-0 cursor-pointer"
+            @click="batchMode ? toggleSelectPhoto(photo.id, $event) : openEditDialog(photo)"
+          >
+            <div class="flex flex-wrap gap-1.5 items-center sm:gap-2">
+              <span class="text-sm font-medium truncate sm:text-base">
+                {{ photo.title || $t('upload_photo.untitled') }}
+              </span>
+              <Badge v-if="isPhotoFavorite(photo)" variant="outline" class="text-[11px] text-amber-500 px-1.5 py-0 border-amber-500/40">
+                <div class="i-lucide-star mr-0.5 size-3" />
+                {{ $t('admin.favorite_badge') }}
+              </Badge>
+              <Badge v-if="photo.hidden" variant="secondary" class="text-[11px] px-1.5 py-0">
+                {{ $t('admin.hidden_badge') }}
+              </Badge>
+              <Badge v-if="!photo.title && !photo.tags" variant="outline" class="text-[11px] text-muted-foreground px-1.5 py-0">
+                {{ $t('admin.missing_meta_badge') }}
+              </Badge>
+            </div>
+            <p v-if="photo.caption" class="text-xs text-muted-foreground mt-0.5 truncate">
+              {{ photo.caption }}
+            </p>
+            <div class="text-xs text-muted-foreground mt-1 flex flex-wrap gap-x-3 gap-y-1 items-center">
+              <span class="font-mono">{{ formatCameraText(photo) }}</span>
+              <span v-if="photo.takenAt" class="font-mono hidden sm:inline">{{ formatDate(photo.takenAt) }}</span>
+              <div v-if="photo.tags" class="flex flex-wrap gap-1">
+                <Tag
+                  v-for="tag in photo.tags.split(',').filter(Boolean)"
+                  :key="tag"
+                  :label="tag"
+                  class="text-xs"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- 快捷操作按钮（桌面和移动端均常显可达） -->
-        <div class="flex shrink-0 gap-1 items-center">
+        <!-- 快捷操作按钮（移动端独立底栏右对齐，桌面端行尾对齐） -->
+        <div class="pt-1.5 border-t flex shrink-0 gap-1 items-center justify-end sm:pt-0 sm:border-t-0">
           <TooltipIconButton
             :icon="isPhotoFavorite(photo) ? 'i-lucide-star text-amber-500' : 'i-lucide-star'"
             :label="isPhotoFavorite(photo) ? $t('admin.action_unfav') : $t('admin.action_fav')"

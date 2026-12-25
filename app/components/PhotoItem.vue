@@ -68,7 +68,7 @@ function handleMenuUpdated(updated: IPhoto) {
       class="color-foreground/67 transition-all duration-300"
       :class="[
         fullscreen
-          ? 'absolute z-49 inset-x-0 bottom-2 flex justify-center pointer-events-none'
+          ? 'fixed z-49 inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] px-3 flex justify-center pointer-events-none'
           : 'h-fit top-16 relative sticky z-1 md:flex-[1]',
         isMini ? 'md:top-0' : '',
         fullscreen ? idle
@@ -80,7 +80,7 @@ function handleMenuUpdated(updated: IPhoto) {
       <!-- info inner -->
       <div
         :class="fullscreen
-          ? 'bg-background/30 backdrop-blur shadow-2xl rounded-md w-fit h-fit p-4 pointer-events-auto'
+          ? 'bg-background/75 backdrop-blur-md shadow-2xl rounded-xl w-full max-w-[calc(100vw-1.5rem)] sm:w-fit sm:max-w-2xl h-fit p-3 sm:p-4 pointer-events-auto'
           : 'h-full'"
       >
         <!-- title and action buttons -->

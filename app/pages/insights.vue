@@ -150,7 +150,7 @@ function projectPoint(lat: number, lng: number): { x: number, y: number } {
         </div>
 
         <div class="gap-4 grid grid-cols-1 lg:grid-cols-3">
-          <div class="border rounded-lg bg-muted/30 relative overflow-hidden lg:col-span-2">
+          <div class="border rounded-lg bg-muted/30 min-h-48 relative overflow-hidden lg:col-span-2">
             <svg viewBox="0 0 720 360" class="h-full w-full block select-none">
               <!-- 经纬网格线 -->
               <g stroke="currentColor" stroke-opacity="0.1" stroke-width="0.6">
@@ -164,7 +164,7 @@ function projectPoint(lat: number, lng: number): { x: number, y: number } {
                   :key="loc.id"
                   :cx="projectPoint(loc.latitude, loc.longitude).x"
                   :cy="projectPoint(loc.latitude, loc.longitude).y"
-                  :r="activeLocation?.id === loc.id ? 7 : 4.5"
+                  :r="activeLocation?.id === loc.id ? 8.5 : 6"
                   class="cursor-pointer transition-all"
                   :fill="activeLocation?.id === loc.id ? 'oklch(var(--primary))' : 'currentColor'"
                   :fill-opacity="activeLocation?.id === loc.id ? 0.95 : 0.55"

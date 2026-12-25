@@ -337,7 +337,7 @@ function closeFile(id: number) {
 </script>
 
 <template>
-  <div class="mx-auto mb-20 p-4 container flex flex-col gap-4">
+  <div class="mx-auto mb-12 p-3 container flex flex-col gap-3 sm:p-4 sm:gap-4">
     <UploadConfig :disabled="files.length > 0" />
 
     <FileUpload
@@ -364,7 +364,7 @@ function closeFile(id: number) {
             {{ $t('upload_photo.uploading_count', { count: uploadingCount }) }}
           </Badge>
         </div>
-        <div class="flex flex-wrap gap-2 items-center">
+        <div class="flex flex-wrap gap-1.5 w-full items-center sm:gap-2 sm:w-auto">
           <ProButton
             v-if="canUseAI"
             variant="outline"

@@ -359,7 +359,7 @@ const { isSwiping, direction } = useSwipe(imageContainerRef, {
     >
       <Button
         variant="ghost"
-        class="text-xl text-foreground/67 rounded-lg bg-background/30 size-16 shadow-lg transition-all duration-300 backdrop-blur hover:bg-background/50"
+        class="text-lg text-foreground/67 rounded-lg bg-background/40 size-10 shadow-lg transition-all duration-300 backdrop-blur sm:text-xl hover:bg-background/60 sm:size-16"
         :class="cn(
           (isSwiping ? direction === 'right' : !idle) ? 'translate-x-0 opacity-100' : '-translate-x-full opacity-0 pointer-events-none',
           'group-hover:translate-x-0 group-hover:opacity-100 group-hover:pointer-events-auto',
@@ -375,7 +375,7 @@ const { isSwiping, direction } = useSwipe(imageContainerRef, {
     >
       <ProButton
         variant="ghost"
-        class="text-xl text-foreground/67 rounded-lg bg-background/30 size-16 shadow-lg transition-all duration-300 backdrop-blur hover:bg-background/50"
+        class="text-lg text-foreground/67 rounded-lg bg-background/40 size-10 shadow-lg transition-all duration-300 backdrop-blur sm:text-xl hover:bg-background/60 sm:size-16"
         :class="cn(
           (isSwiping ? direction === 'left' : !idle) ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0 pointer-events-none',
           'group-hover:translate-x-0 group-hover:opacity-100 group-hover:pointer-events-auto',

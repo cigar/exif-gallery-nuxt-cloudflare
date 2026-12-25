@@ -109,7 +109,7 @@ const hasActiveFilter = computed(() => Boolean(searchInput.value || activeColor.
         />
       </div>
     </PopoverTrigger>
-    <PopoverContent class="w-96" align="start">
+    <PopoverContent class="w-[calc(100vw-1.5rem)] sm:w-96" align="start">
       <div class="space-y-3">
         <!-- 搜索框 -->
         <div class="flex gap-2 items-center">

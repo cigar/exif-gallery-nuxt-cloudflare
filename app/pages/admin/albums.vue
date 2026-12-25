@@ -338,7 +338,7 @@ function getThumb(photo: IPhoto): string {
 
     <!-- 新建 / 编辑相册弹窗 -->
     <Dialog v-model:open="formOpen">
-      <DialogContent class="sm:max-w-md">
+      <DialogContent class="max-w-[calc(100vw-1.5rem)] w-[calc(100vw-1.5rem)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{{ editingSlug ? $t('albums.edit') : $t('albums.create') }}</DialogTitle>
         </DialogHeader>
@@ -381,7 +381,7 @@ function getThumb(photo: IPhoto): string {
 
     <!-- 管理相册内照片弹窗 -->
     <Dialog v-model:open="photosDialogOpen">
-      <DialogContent class="flex flex-col max-h-[85dvh] sm:max-w-3xl">
+      <DialogContent class="flex flex-col max-h-[85dvh] max-w-[calc(100vw-1.5rem)] w-[calc(100vw-1.5rem)] sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{{ activeAlbum?.title }} — {{ $t('albums.manage_photos') }}</DialogTitle>
           <DialogDescription>

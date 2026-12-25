@@ -93,7 +93,7 @@ onUnmounted(() => {
               <UploadPhotoImage v-if="uploadConfig.formats.thumbnail" type="thumbnail" :file="compressFile?.thumbnail" />
             </div>
 
-            <div class="text-sm text-muted-foreground font-mono flex flex-1 flex-col gap-2 min-w-[200px]">
+            <div class="text-xs text-muted-foreground font-mono flex flex-1 flex-col gap-1.5 min-w-0 sm:text-sm sm:gap-2 sm:min-w-[200px]">
               <span>{{ formatCameraText(photo) }}</span>
               <span>{{ formatExposure(photo).join(' • ') }}</span>
               <span>{{ photo.focalLength ? toFixed(photo.focalLength, 1) : '--' }}mm <span
@@ -105,10 +105,10 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
-        <div class="flex gap-2 items-end justify-center md:flex-col">
+        <div class="flex gap-2 w-full items-center justify-end md:flex-col md:w-auto md:items-end md:justify-center">
           <ProButton
             variant="outline"
-            class="w-fit"
+            class="flex-1 md:flex-initial md:w-fit"
             :disabled="aiLoading || compressLoading || !loggedIn"
             :loading="uploadLoading"
             @click="loggedIn && emit('upload')"
@@ -118,7 +118,7 @@ onUnmounted(() => {
           <ProButton
             v-if="aiConfig.enabled"
             variant="outline"
-            class="w-fit"
+            class="flex-1 md:flex-initial md:w-fit"
             :loading="aiLoading"
             @click="emit('generate')"
           >

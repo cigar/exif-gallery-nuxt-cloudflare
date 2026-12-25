@@ -128,8 +128,8 @@ async function confirmDelete() {
           {{ $t('admin.tags_desc', { count: tags.length }) }}
         </p>
       </div>
-      <div class="flex gap-2 items-center">
-        <div class="w-56 relative">
+      <div class="flex gap-2 w-full items-center sm:w-auto">
+        <div class="flex-1 relative sm:w-56">
           <div class="i-lucide-search text-muted-foreground pointer-events-none left-2.5 top-1/2 absolute -translate-y-1/2" />
           <Input
             v-model="filterText"
@@ -172,9 +172,9 @@ async function confirmDelete() {
         </div>
 
         <div class="flex shrink-0 gap-1 items-center">
-          <Button variant="ghost" size="sm" class="text-xs h-8" @click="openRenameDialog(tag)">
-            <div class="i-lucide-pencil mr-1.5 size-3.5" />
-            <span>{{ $t('admin.tag_rename_merge') }}</span>
+          <Button variant="ghost" size="sm" class="text-xs px-2 h-8 sm:px-3" @click="openRenameDialog(tag)">
+            <div class="i-lucide-pencil size-3.5 sm:mr-1.5" />
+            <span class="hidden sm:inline">{{ $t('admin.tag_rename_merge') }}</span>
           </Button>
           <TooltipIconButton
             icon="i-lucide-trash-2 text-destructive"

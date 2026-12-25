@@ -49,17 +49,25 @@ function getPhotoThumbnail(photo: IPhoto) {
 </script>
 
 <template>
-  <section class="p-4 flex flex-col gap-4 relative">
-    <Button
-      class="ml-auto md:hidden"
-      size="icon"
-      variant="outline"
-      @click="isDrawerOpen = !isDrawerOpen"
-    >
-      <div class="i-lucide-tags" />
-    </Button>
+  <section class="p-3 flex flex-col gap-3 relative sm:p-4 sm:gap-4">
+    <div class="flex items-center justify-end md:hidden">
+      <Button
+        size="sm"
+        variant="outline"
+        class="gap-1.5 h-8"
+        @click="isDrawerOpen = !isDrawerOpen"
+      >
+        <div class="i-lucide-tags size-4" />
+        <span class="text-xs">{{ $t('basic_info.tags') }}</span>
+      </Button>
+    </div>
+    <div
+      v-if="isDrawerOpen"
+      class="bg-black/40 inset-0 fixed z-30 backdrop-blur-[1px] md:hidden"
+      @click="isDrawerOpen = false"
+    />
     <div class="flex gap-4 md:gap-8">
-      <div class="flex-auto gap-1 grid grid-cols-3 h-min z-0 2xl:grid-cols-8 lg:grid-cols-5 sm:grid-cols-4 xl:grid-cols-6">
+      <div class="flex-auto gap-1.5 grid grid-cols-2 h-min z-0 sm:gap-2 2xl:grid-cols-8 lg:grid-cols-5 md:grid-cols-4 sm:grid-cols-3 xl:grid-cols-6">
         <PhotoItemCard
           v-for="photo in photos"
           :key="photo.id"
@@ -88,9 +96,9 @@ function getPhotoThumbnail(photo: IPhoto) {
           />
         </template>
       </div>
-      <div class="flex-shrink-0 h-min right-4 top-29 fixed md:pointer-events-auto lt-md:pointer-events-none md:top-16 md:sticky lt-md:z-40">
+      <div class="flex-shrink-0 h-min right-3 top-16 fixed md:pointer-events-auto lt-md:pointer-events-none md:top-16 md:sticky lt-md:z-40">
         <ScrollAreaDynamic
-          class="rounded-md bg-card flex max-h-[calc(100dvh-8.25rem)] transition-transform duration-300 ease-in-out lt-md:p-4 md:bg-background md:max-h-[calc(100dvh-5rem)]"
+          class="rounded-md bg-card flex max-h-[calc(100dvh-9rem)] max-w-[80vw] transition-transform duration-300 ease-in-out lt-md:p-4 md:bg-background md:max-h-[calc(100dvh-5rem)] md:max-w-none"
           :class="cn(
             'lt-md:translate-x-[calc(100%_+_4rem)] md:shadow-none',
             { 'lt-md:translate-x-0 lt-md:shadow-lg lt-md:border border-input lt-md:pointer-events-auto': isDrawerOpen },
