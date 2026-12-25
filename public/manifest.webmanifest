@@ -1,0 +1,19 @@
+{
+  "name": "Exif Gallery",
+  "short_name": "Exif Gallery",
+  "description": "Photography portfolio & EXIF gallery powered by Cloudflare Workers",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

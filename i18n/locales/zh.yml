@@ -358,6 +358,19 @@ insights:
   focal_distribution: 焦段分布
   monthly_activity: 近 12 个月拍摄频次
   no_data: 暂无足够 EXIF 数据
+share_card:
+  button: 生成 EXIF 分享卡片
+  title: EXIF 摄影边框分享图
+  desc: 本地高清合成带有相机参数与标题的摄影边框图，一键保存或分享
+  style_white: 经典白边
+  style_dark: 暗黑影院
+  style_polaroid: 拍立得居中
+  show_title: 显示标题
+  show_meta: 显示地点与日期
+  rendering: 正在合成高清图片...
+  render_failed: 生成分享卡片失败
+  download: 保存图片
+  share: 系统分享
 color_tone:
   warm: 暖色
   golden: 金色日落

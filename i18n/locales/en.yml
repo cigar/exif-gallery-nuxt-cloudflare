@@ -358,6 +358,19 @@ insights:
   focal_distribution: Focal Length Distribution
   monthly_activity: Monthly Activity (Last 12 Months)
   no_data: Not enough EXIF data yet
+share_card:
+  button: EXIF Share Card
+  title: EXIF Photo Frame Card
+  desc: Render a high-res framed photo with camera EXIF metadata locally in your browser
+  style_white: Classic White
+  style_dark: Cinema Dark
+  style_polaroid: Polaroid
+  show_title: Show Title
+  show_meta: Show Date & Location
+  rendering: Rendering high-res card...
+  render_failed: Failed to render share card
+  download: Download PNG
+  share: Share
 color_tone:
   warm: Warm
   golden: Golden Hour

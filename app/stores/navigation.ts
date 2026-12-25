@@ -134,9 +134,10 @@ export const useNavigationStore = defineStore('navigation', () => {
       photoIds.value.push(...newPhotos.map(p => p.id))
       offset.value += newPhotos.length
     }
-    catch (err: any) {
+    catch (err: unknown) {
       console.error('Failed to load more photos:', err)
-      toast.error('加载失败', { description: err?.data?.message || err?.message || '无法加载更多照片' })
+      const message = err instanceof Error ? err.message : '无法加载更多照片'
+      toast.error('加载失败', { description: message })
     }
     finally {
       loading.value = false

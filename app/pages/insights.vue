@@ -77,12 +77,42 @@ const focalItems = computed(() => {
 
 const maxFocal = computed(() => Math.max(1, ...focalItems.value.map(i => i.count)))
 
-// 将经纬度等距投影到 720x360 SVG 地图坐标系
+// 将经纬度等距投影到 720x360 SVG 地图坐标系 (x = (lng + 180) * 2, y = (90 - lat) * 2)
 function projectPoint(lat: number, lng: number): { x: number, y: number } {
   const x = ((lng + 180) / 360) * 720
   const y = ((90 - lat) / 180) * 360
   return { x, y }
 }
+
+// 轻量 Equirectangular 世界大洲轮廓（与 projectPoint 1:1 坐标对齐）
+const WORLD_LAND_PATHS = [
+  // 北美洲
+  'M 24 44 L 84 40 L 144 48 L 196 58 L 228 74 L 244 86 L 222 104 L 200 122 L 194 134 L 180 130 L 172 146 L 192 158 L 204 166 L 190 168 L 170 156 L 148 134 L 136 116 L 116 96 L 98 76 L 64 62 L 32 58 Z',
+  // 格陵兰
+  'M 232 24 L 288 18 L 324 28 L 306 54 L 274 62 L 244 50 Z',
+  // 南美洲
+  'M 206 164 L 236 160 L 266 174 L 292 192 L 282 222 L 260 250 L 240 282 L 224 294 L 214 274 L 216 238 L 200 202 L 198 178 Z',
+  // 欧洲
+  'M 342 86 L 356 76 L 372 72 L 384 56 L 408 42 L 434 44 L 444 62 L 430 78 L 418 90 L 402 98 L 388 94 L 374 102 L 358 102 L 344 98 Z',
+  // 英国与爱尔兰
+  'M 346 68 L 358 64 L 362 78 L 348 80 Z',
+  // 非洲
+  'M 338 112 L 374 108 L 414 114 L 436 130 L 456 154 L 462 174 L 444 204 L 424 238 L 400 250 L 386 236 L 378 206 L 362 182 L 340 164 L 326 142 Z',
+  // 马达加斯加
+  'M 452 206 L 462 204 L 458 228 L 448 224 Z',
+  // 亚洲（含中东、南亚、中国、东亚、东南亚、西伯利亚）
+  'M 432 48 L 496 36 L 568 38 L 640 46 L 700 54 L 692 72 L 664 78 L 642 94 L 626 110 L 604 128 L 584 142 L 568 158 L 562 172 L 552 162 L 544 144 L 526 138 L 514 162 L 502 152 L 492 134 L 474 130 L 456 148 L 436 136 L 424 114 L 432 94 L 442 74 Z',
+  // 日本列岛
+  'M 636 96 L 648 90 L 650 106 L 638 116 L 630 112 Z',
+  // 东南亚群岛（苏门答腊/爪哇/婆罗洲/菲律宾）
+  'M 556 176 L 582 188 L 596 196 L 574 196 L 552 184 Z',
+  'M 594 170 L 614 168 L 616 186 L 598 188 Z',
+  'M 604 144 L 614 146 L 612 162 L 604 158 Z',
+  // 澳大利亚
+  'M 588 220 L 626 210 L 662 224 L 668 250 L 646 266 L 610 260 L 586 246 Z',
+  // 新西兰
+  'M 696 254 L 706 250 L 702 272 L 690 270 Z',
+]
 </script>
 
 <template>
@@ -153,21 +183,33 @@ function projectPoint(lat: number, lng: number): { x: number, y: number } {
           <div class="border rounded-lg bg-muted/30 min-h-48 relative overflow-hidden lg:col-span-2">
             <svg viewBox="0 0 720 360" class="h-full w-full block select-none">
               <!-- 经纬网格线 -->
-              <g stroke="currentColor" stroke-opacity="0.1" stroke-width="0.6">
+              <g stroke="currentColor" stroke-opacity="0.08" stroke-width="0.6">
                 <line v-for="x in [120, 240, 360, 480, 600]" :key="`vx-${x}`" :x1="x" y1="0" :x2="x" y2="360" />
                 <line v-for="y in [60, 120, 180, 240, 300]" :key="`hy-${y}`" x1="0" :y1="y" x2="720" :y2="y" />
               </g>
+              <!-- 世界大洲轮廓底图 -->
+              <g fill="currentColor" fill-opacity="0.11" stroke="currentColor" stroke-opacity="0.22" stroke-width="0.8" stroke-linejoin="round">
+                <path v-for="(d, idx) in WORLD_LAND_PATHS" :key="`land-${idx}`" :d="d" />
+              </g>
               <!-- 照片坐标点 -->
               <g>
+                <circle
+                  v-if="activeLocation"
+                  :cx="projectPoint(activeLocation.latitude, activeLocation.longitude).x"
+                  :cy="projectPoint(activeLocation.latitude, activeLocation.longitude).y"
+                  r="14"
+                  fill="oklch(var(--primary))"
+                  fill-opacity="0.22"
+                />
                 <circle
                   v-for="loc in data.locations"
                   :key="loc.id"
                   :cx="projectPoint(loc.latitude, loc.longitude).x"
                   :cy="projectPoint(loc.latitude, loc.longitude).y"
-                  :r="activeLocation?.id === loc.id ? 8.5 : 6"
+                  :r="activeLocation?.id === loc.id ? 8.5 : 5.5"
                   class="cursor-pointer transition-all"
                   :fill="activeLocation?.id === loc.id ? 'oklch(var(--primary))' : 'currentColor'"
-                  :fill-opacity="activeLocation?.id === loc.id ? 0.95 : 0.55"
+                  :fill-opacity="activeLocation?.id === loc.id ? 0.95 : 0.65"
                   stroke="oklch(var(--background))"
                   stroke-width="1.5"
                   @click="activeLocation = loc"

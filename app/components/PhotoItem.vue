@@ -98,6 +98,7 @@ function handleMenuUpdated(updated: IPhoto) {
           </div>
           <div v-if="!hideAction" class="ml--2.4 flex min-h-2 items-center">
             <slot name="action-button" />
+            <PhotoShareCardDialog :photo="photo" />
             <AdminPhotoMenu
               v-if="loggedIn && (editable || fullscreen)"
               :photo="photo"
