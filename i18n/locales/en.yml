@@ -143,6 +143,12 @@ edit_photo:
   save_and_next: Save & Next
   prev_photo: Previous Photo
   next_photo: Next Photo
+  unsaved: Unsaved
+  reset_changes: Reset
+  quick_tags: Quick tags
+  gps_coordinates: GPS Coordinates
+  exif_section: Camera & Exposure EXIF
+  exif_empty: Empty
   favorite_photo: Favorite
   hide_photo: Hide photo (admin only)
   ai_fill: AI Auto-Fill

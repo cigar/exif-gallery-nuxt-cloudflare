@@ -143,6 +143,12 @@ edit_photo:
   save_and_next: 保存并下一张
   prev_photo: 上一张
   next_photo: 下一张
+  unsaved: 未保存
+  reset_changes: 撤销修改
+  quick_tags: 常用标签
+  gps_coordinates: 经纬度坐标
+  exif_section: 相机与曝光 EXIF 参数
+  exif_empty: 未填写
   favorite_photo: 精选星标
   hide_photo: 隐藏照片（仅后台可见）
   ai_fill: AI 识图补全
