@@ -28,7 +28,12 @@ export default eventHandler(async (event) => {
     const title = escapeXml(p.title || p.fileName)
     const descParts = [p.caption, p.semanticDescription, p.locationName].filter(Boolean)
     const description = escapeXml(descParts.join(' — ') || p.fileName)
-    const pubDate = (p.takenAt || p.createdAt || new Date()).toUTCString()
+    const validDate = p.takenAt instanceof Date && !Number.isNaN(p.takenAt.getTime())
+      ? p.takenAt
+      : p.createdAt instanceof Date && !Number.isNaN(p.createdAt.getTime())
+        ? p.createdAt
+        : new Date()
+    const pubDate = validDate.toUTCString()
     const imgPath = p.webp || p.jpeg || p.thumbnail || p.avif
     const enclosure = imgPath
       ? `<enclosure url="${escapeXml(`${origin}/photos/${imgPath}`)}" type="${imgPath.endsWith('.webp') ? 'image/webp' : 'image/jpeg'}" />`

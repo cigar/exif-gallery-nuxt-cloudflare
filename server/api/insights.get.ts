@@ -99,7 +99,7 @@ export default eventHandler(async (event) => {
         latitude: p.latitude,
         longitude: p.longitude,
         thumbnail: thumb,
-        takenAt: p.takenAt instanceof Date ? p.takenAt.toISOString() : null,
+        takenAt: p.takenAt instanceof Date && !Number.isNaN(p.takenAt.getTime()) ? p.takenAt.toISOString() : null,
       })
     }
   }

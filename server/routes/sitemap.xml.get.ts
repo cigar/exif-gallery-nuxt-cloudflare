@@ -10,6 +10,12 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;')
 }
 
+function safeIsoDate(value: unknown): string | undefined {
+  if (!(value instanceof Date))
+    return undefined
+  return Number.isNaN(value.getTime()) ? undefined : value.toISOString()
+}
+
 export default eventHandler(async (event) => {
   const reqUrl = getRequestURL(event)
   const origin = `${reqUrl.protocol}//${reqUrl.host}`
@@ -41,7 +47,7 @@ export default eventHandler(async (event) => {
   for (const a of albums) {
     urls.push({
       loc: `${origin}/albums/${encodeURIComponent(a.slug)}`,
-      lastmod: a.updatedAt instanceof Date ? a.updatedAt.toISOString() : undefined,
+      lastmod: safeIsoDate(a.updatedAt),
     })
   }
 
@@ -52,10 +58,9 @@ export default eventHandler(async (event) => {
   }
 
   for (const p of photos) {
-    const dt = p.updatedAt || p.createdAt
     urls.push({
       loc: `${origin}/p/${p.id}`,
-      lastmod: dt instanceof Date ? dt.toISOString() : undefined,
+      lastmod: safeIsoDate(p.updatedAt) || safeIsoDate(p.createdAt),
     })
   }
 
