@@ -352,6 +352,37 @@ albums:
   photo_removed: 已移出相册
   delete_confirm_title: 确认删除相册？
   delete_confirm_desc: 将删除相册「{title}」，相册内的照片不会被删除。
+  search_placeholder: 搜索相册标题、副标题、地点或标识...
+  filter_all: 全部
+  filter_public: 已公开
+  filter_private: 私密
+  filter_empty: 空相册
+  public_badge: 公开
+  toggle_public_success: 已设为公开相册
+  toggle_private_success: 已设为私密相册
+  add_photos: 添加照片
+  tab_in_album: 相册内照片 ({count})
+  tab_add_photos: 从图库添加
+  picker_search_placeholder: 搜索图库照片标题、描述、标签或地点...
+  picker_already_in: 已在相册
+  picker_selected_count: 已选 {count} 张照片
+  picker_add_action: 添加到相册 ({count})
+  picker_add_success: 已添加 {count} 张照片到相册
+  picker_load_more: 加载更多照片
+  picker_empty: 图库中没有匹配的照片
+  picker_select_all_visible: 选中当前页
+  picker_clear_selection: 清空已选
+  batch_remove_selected: 移出已选 ({count})
+  batch_remove_success: 已移出 {count} 张照片
+  move_up: 上移排序
+  move_down: 下移排序
+  reorder_success: 排序已更新
+  view_public: 查看前台页面
+  url_preview: 访问地址
+  field_sort_order: 排序权重（数值越小越靠前）
+  no_cover_hint: 暂无封面，点击添加照片
+  no_match_filter: 没有符合筛选条件的相册
+  stats_summary: '{total} 个相册 • {public} 公开 • {private} 私密'
 insights:
   title: 拍摄统计与足迹
   desc: 器材使用偏好、焦段分布、拍摄趋势与地理足迹一览

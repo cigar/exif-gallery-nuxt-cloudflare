@@ -352,6 +352,37 @@ albums:
   photo_removed: Removed from album
   delete_confirm_title: Delete album?
   delete_confirm_desc: Delete album "{title}"? Photos inside will not be deleted.
+  search_placeholder: Search albums by title, subtitle, location, or slug...
+  filter_all: All
+  filter_public: Public
+  filter_private: Private
+  filter_empty: Empty
+  public_badge: Public
+  toggle_public_success: Album is now public
+  toggle_private_success: Album is now private
+  add_photos: Add Photos
+  tab_in_album: In Album ({count})
+  tab_add_photos: Add from Library
+  picker_search_placeholder: Search library photos by title, caption, tags, or location...
+  picker_already_in: In Album
+  picker_selected_count: '{count} selected'
+  picker_add_action: Add to Album ({count})
+  picker_add_success: Added {count} photos to album
+  picker_load_more: Load More Photos
+  picker_empty: No matching photos in library
+  picker_select_all_visible: Select Visible
+  picker_clear_selection: Clear
+  batch_remove_selected: Remove Selected ({count})
+  batch_remove_success: Removed {count} photos from album
+  move_up: Move Up
+  move_down: Move Down
+  reorder_success: Album order updated
+  view_public: Open public page
+  url_preview: Public URL
+  field_sort_order: Sort Order (lower appears first)
+  no_cover_hint: No cover yet — click to add photos
+  no_match_filter: No albums match your filter
+  stats_summary: '{total} albums • {public} public • {private} private'
 insights:
   title: Insights & Footprints
   desc: Gear breakdown, focal length distribution, shooting cadence, and photo locations
