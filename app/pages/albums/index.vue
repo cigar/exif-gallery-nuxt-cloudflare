@@ -27,7 +27,7 @@ const albums = computed(() => data.value?.data || [])
 </script>
 
 <template>
-  <section class="mx-auto p-4 max-w-6xl md:p-8">
+  <section class="mx-auto px-3 py-4 max-w-7xl w-full md:p-8 sm:px-4">
     <div class="mb-6">
       <h1 class="text-2xl tracking-tight font-semibold">
         {{ $t('albums.public_title') }}

@@ -35,8 +35,9 @@ const reorderingSlug = ref<string | null>(null)
 
 // 新建 / 编辑相册弹窗
 const formOpen = ref(false)
-const editingSlug = ref<string | null>(null)
+const editingAlbum = ref<AdminAlbumItem | null>(null)
 const saving = ref(false)
+const initialFormSnapshot = ref('')
 const form = ref({
   title: '',
   slug: '',
@@ -75,6 +76,14 @@ const publicCount = computed(() => albums.value.filter(a => a.isPublic).length)
 const privateCount = computed(() => albums.value.filter(a => !a.isPublic).length)
 const emptyCount = computed(() => albums.value.filter(a => a.photoCount === 0).length)
 
+const isEditing = computed(() => Boolean(editingAlbum.value))
+
+const hasUnsavedFormChanges = computed(() => {
+  if (!formOpen.value)
+    return false
+  return JSON.stringify(form.value) !== initialFormSnapshot.value
+})
+
 const filteredAlbums = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   return albums.value.filter((album) => {
@@ -97,9 +106,9 @@ const inAlbumPhotoIdSet = computed(() => new Set(albumPhotos.value.map(p => p.id
 const slugPreview = computed(() => {
   const raw = (form.value.slug.trim() || form.value.title.trim())
     .toLowerCase()
-    .replace(/[^a-z0-9\u4E00-\u9FA5-]+/g, '-')
+    .replace(/[^a-z0-9-]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  return raw || 'album-slug'
+  return raw || t('albums.slug_auto_hint')
 })
 
 async function fetchAlbums() {
@@ -109,11 +118,16 @@ async function fetchAlbums() {
       params: { includeAll: 'true' },
     })
     albums.value = res.data || []
-    // 若当前打开了某相册弹窗，同步最新数据
     if (activeAlbum.value) {
       const updated = albums.value.find(a => a.slug === activeAlbum.value?.slug)
       if (updated) {
         activeAlbum.value = updated
+      }
+    }
+    if (editingAlbum.value) {
+      const updated = albums.value.find(a => a.slug === editingAlbum.value?.slug)
+      if (updated) {
+        editingAlbum.value = updated
       }
     }
   }
@@ -129,7 +143,7 @@ async function fetchAlbums() {
 onMounted(fetchAlbums)
 
 function openCreateDialog() {
-  editingSlug.value = null
+  editingAlbum.value = null
   form.value = {
     title: '',
     slug: '',
@@ -139,11 +153,12 @@ function openCreateDialog() {
     sortOrder: albums.value.length,
     isPublic: true,
   }
+  initialFormSnapshot.value = JSON.stringify(form.value)
   formOpen.value = true
 }
 
 function openEditDialog(album: AdminAlbumItem) {
-  editingSlug.value = album.slug
+  editingAlbum.value = album
   form.value = {
     title: album.title,
     slug: album.slug,
@@ -153,17 +168,18 @@ function openEditDialog(album: AdminAlbumItem) {
     sortOrder: album.sortOrder,
     isPublic: album.isPublic,
   }
+  initialFormSnapshot.value = JSON.stringify(form.value)
   formOpen.value = true
 }
 
-async function saveAlbum() {
+async function saveAlbum(openPickerAfterCreate = false) {
   if (!form.value.title.trim() || saving.value)
     return
 
   saving.value = true
   try {
-    if (editingSlug.value) {
-      await $fetch(`/api/albums/${editingSlug.value}`, {
+    if (editingAlbum.value) {
+      await $fetch(`/api/albums/${editingAlbum.value.slug}`, {
         method: 'PUT',
         body: {
           title: form.value.title.trim(),
@@ -175,9 +191,11 @@ async function saveAlbum() {
         },
       })
       toast.success(t('albums.update_success'))
+      formOpen.value = false
+      await fetchAlbums()
     }
     else {
-      await $fetch('/api/albums', {
+      const created = await $fetch<{ success: boolean, data?: { slug: string } }>('/api/albums', {
         method: 'POST',
         body: {
           title: form.value.title.trim(),
@@ -190,9 +208,17 @@ async function saveAlbum() {
         },
       })
       toast.success(t('albums.create_success'))
+      formOpen.value = false
+      await fetchAlbums()
+
+      // 创建并直接进入挑图闭环
+      if (openPickerAfterCreate && created.data?.slug) {
+        const newAlbum = albums.value.find(a => a.slug === created.data?.slug)
+        if (newAlbum) {
+          await openPhotosDialog(newAlbum, 'add_photos')
+        }
+      }
     }
-    formOpen.value = false
-    await fetchAlbums()
   }
   catch (error: unknown) {
     console.error(error)
@@ -202,6 +228,32 @@ async function saveAlbum() {
   finally {
     saving.value = false
   }
+}
+
+// 编辑相册弹窗支持 Cmd/Ctrl + S 快捷保存
+useEventListener('keydown', (e: KeyboardEvent) => {
+  if (!formOpen.value)
+    return
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault()
+    saveAlbum(false)
+  }
+})
+
+async function jumpToManagePhotosFromEdit() {
+  if (!editingAlbum.value)
+    return
+  const target = editingAlbum.value
+  formOpen.value = false
+  await openPhotosDialog(target)
+}
+
+function jumpToEditFromPhotos() {
+  if (!activeAlbum.value)
+    return
+  const target = activeAlbum.value
+  photosDialogOpen.value = false
+  openEditDialog(target)
 }
 
 async function toggleVisibility(album: AdminAlbumItem) {
@@ -242,17 +294,14 @@ async function moveAlbum(album: AdminAlbumItem, direction: 'up' | 'down') {
 
   reorderingSlug.value = album.slug
   try {
-    // 归一化排序权重，确保交换后顺序稳定
-    const newCurrentOrder = swapIndex
-    const newTargetOrder = currentIndex
     await Promise.all([
       $fetch(`/api/albums/${album.slug}`, {
         method: 'PUT',
-        body: { sortOrder: newCurrentOrder },
+        body: { sortOrder: swapIndex },
       }),
       $fetch(`/api/albums/${targetAlbum.slug}`, {
         method: 'PUT',
-        body: { sortOrder: newTargetOrder },
+        body: { sortOrder: currentIndex },
       }),
     ])
     toast.success(t('albums.reorder_success'))
@@ -513,7 +562,7 @@ function getThumb(photo: IPhoto): string {
     <!-- 顶部管理聚合工具栏 -->
     <div class="p-3 border rounded-lg bg-card flex flex-col gap-3 sm:p-4">
       <div class="flex flex-wrap gap-3 items-center justify-between">
-        <div>
+        <div class="min-w-0">
           <h1 class="text-lg font-semibold">
             {{ $t('albums.admin_title') }}
           </h1>
@@ -521,17 +570,17 @@ function getThumb(photo: IPhoto): string {
             {{ $t('albums.stats_summary', { total: albums.length, public: publicCount, private: privateCount }) }}
           </p>
         </div>
-        <div class="flex gap-2 items-center">
+        <div class="flex shrink-0 gap-2 items-center">
           <TooltipIconButton
             icon="i-lucide-refresh-cw"
             :label="$t('admin.refresh')"
             variant="outline"
             size="icon"
-            class="h-8 w-8"
+            class="h-9 w-9 sm:h-8 sm:w-8"
             :loading="loading"
             @click="fetchAlbums"
           />
-          <Button size="sm" @click="openCreateDialog">
+          <Button size="sm" class="h-9 sm:h-8" @click="openCreateDialog">
             <div class="i-lucide-folder-plus mr-1.5" />
             <span>{{ $t('albums.create') }}</span>
           </Button>
@@ -540,7 +589,7 @@ function getThumb(photo: IPhoto): string {
 
       <!-- 搜索 + 状态筛选 -->
       <div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex-1 max-w-md relative">
+        <div class="flex-1 relative sm:max-w-md">
           <div class="i-lucide-search text-muted-foreground size-4 pointer-events-none left-3 top-1/2 absolute -translate-y-1/2" />
           <Input
             v-model="searchQuery"
@@ -560,7 +609,7 @@ function getThumb(photo: IPhoto): string {
         <div class="pb-0.5 flex flex-nowrap gap-1.5 items-center overflow-x-auto -mb-0.5 sm:flex-wrap">
           <button
             type="button"
-            class="text-xs px-2.5 py-1 rounded-full shrink-0 transition-colors"
+            class="text-xs px-3 py-1.5 rounded-full shrink-0 transition-colors touch-manipulation sm:px-2.5 sm:py-1"
             :class="filterMode === 'all' ? 'bg-primary text-primary-foreground font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted'"
             @click="filterMode = 'all'"
           >
@@ -568,7 +617,7 @@ function getThumb(photo: IPhoto): string {
           </button>
           <button
             type="button"
-            class="text-xs px-2.5 py-1 rounded-full shrink-0 transition-colors"
+            class="text-xs px-3 py-1.5 rounded-full shrink-0 transition-colors touch-manipulation sm:px-2.5 sm:py-1"
             :class="filterMode === 'public' ? 'bg-primary text-primary-foreground font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted'"
             @click="filterMode = 'public'"
           >
@@ -576,7 +625,7 @@ function getThumb(photo: IPhoto): string {
           </button>
           <button
             type="button"
-            class="text-xs px-2.5 py-1 rounded-full shrink-0 transition-colors"
+            class="text-xs px-3 py-1.5 rounded-full shrink-0 transition-colors touch-manipulation sm:px-2.5 sm:py-1"
             :class="filterMode === 'private' ? 'bg-primary text-primary-foreground font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted'"
             @click="filterMode = 'private'"
           >
@@ -585,7 +634,7 @@ function getThumb(photo: IPhoto): string {
           <button
             v-if="emptyCount > 0"
             type="button"
-            class="text-xs px-2.5 py-1 rounded-full shrink-0 transition-colors"
+            class="text-xs px-3 py-1.5 rounded-full shrink-0 transition-colors touch-manipulation sm:px-2.5 sm:py-1"
             :class="filterMode === 'empty' ? 'bg-primary text-primary-foreground font-medium' : 'bg-muted/60 text-muted-foreground hover:bg-muted'"
             @click="filterMode = 'empty'"
           >
@@ -602,7 +651,7 @@ function getThumb(photo: IPhoto): string {
         <div class="p-3.5 flex flex-col gap-2">
           <Skeleton class="h-5 w-1/2" />
           <Skeleton class="h-3.5 w-3/4" />
-          <Skeleton class="mt-2 h-8 w-full" />
+          <Skeleton class="mt-2 h-9 w-full" />
         </div>
       </div>
     </div>
@@ -640,7 +689,7 @@ function getThumb(photo: IPhoto): string {
           <!-- 左上角：公开 / 私密一键切换 -->
           <button
             type="button"
-            class="text-[11px] font-medium px-2 py-0.5 rounded-full flex gap-1 transition-colors items-center left-2.5 top-2.5 absolute backdrop-blur-md"
+            class="text-[11px] font-medium px-2.5 py-1 rounded-full flex gap-1 transition-colors items-center left-2.5 top-2.5 absolute backdrop-blur-md touch-manipulation sm:px-2 sm:py-0.5"
             :class="album.isPublic ? 'bg-black/55 text-white hover:bg-black/75' : 'bg-amber-500/90 text-white hover:bg-amber-500'"
             :disabled="togglingSlug === album.slug"
             @click.stop="toggleVisibility(album)"
@@ -656,7 +705,7 @@ function getThumb(photo: IPhoto): string {
           <NuxtLink
             :to="localePath(`/albums/${album.slug}`)"
             :title="$t('albums.view_public')"
-            class="text-white rounded-full bg-black/50 flex h-7 w-7 transition-colors items-center right-2.5 top-2.5 justify-center absolute backdrop-blur-md hover:bg-black/75"
+            class="text-white rounded-full bg-black/50 flex h-8 w-8 transition-colors items-center right-2.5 top-2.5 justify-center absolute backdrop-blur-md touch-manipulation hover:bg-black/75 sm:h-7 sm:w-7"
           >
             <div class="i-lucide-external-link size-3.5" />
           </NuxtLink>
@@ -692,56 +741,68 @@ function getThumb(photo: IPhoto): string {
           </div>
         </div>
 
-        <!-- 卡片底部操作栏 -->
-        <div class="px-3.5 py-2.5 border-t bg-muted/20 flex gap-2 items-center justify-between">
+        <!-- 卡片底部操作栏：高频双按钮 + 更多操作菜单，全端零挤压、防误触删除 -->
+        <div class="px-3 py-2.5 border-t bg-muted/20 flex gap-2 items-center">
           <Button
             :variant="album.photoCount === 0 ? 'default' : 'outline'"
             size="sm"
-            class="text-xs h-8"
+            class="text-xs flex-1 h-9 touch-manipulation sm:h-8"
             @click="openPhotosDialog(album, album.photoCount === 0 ? 'add_photos' : 'in_album')"
           >
-            <div :class="album.photoCount === 0 ? 'i-lucide-image-plus' : 'i-lucide-images'" class="mr-1.5 size-3.5" />
-            <span>{{ album.photoCount === 0 ? $t('albums.add_photos') : $t('albums.manage_photos') }}</span>
+            <div :class="album.photoCount === 0 ? 'i-lucide-image-plus' : 'i-lucide-images'" class="mr-1.5 shrink-0 size-3.5" />
+            <span class="truncate">{{ album.photoCount === 0 ? $t('albums.add_photos') : $t('albums.manage_photos') }}</span>
           </Button>
 
-          <div class="flex gap-0.5 items-center">
-            <TooltipIconButton
-              v-if="filterMode === 'all' && !searchQuery.trim()"
-              icon="i-lucide-arrow-up"
-              :label="$t('albums.move_up')"
-              variant="ghost"
-              size="icon"
-              class="h-7 w-7"
-              :disabled="idx === 0 || Boolean(reorderingSlug)"
-              @click="moveAlbum(album, 'up')"
-            />
-            <TooltipIconButton
-              v-if="filterMode === 'all' && !searchQuery.trim()"
-              icon="i-lucide-arrow-down"
-              :label="$t('albums.move_down')"
-              variant="ghost"
-              size="icon"
-              class="h-7 w-7"
-              :disabled="idx === filteredAlbums.length - 1 || Boolean(reorderingSlug)"
-              @click="moveAlbum(album, 'down')"
-            />
-            <TooltipIconButton
-              icon="i-lucide-pencil"
-              :label="$t('ai_config.edit')"
-              variant="ghost"
-              size="icon"
-              class="h-7 w-7"
-              @click="openEditDialog(album)"
-            />
-            <TooltipIconButton
-              icon="i-lucide-trash-2 text-destructive"
-              :label="$t('ai_config.delete')"
-              variant="ghost"
-              size="icon"
-              class="h-7 w-7"
-              @click="requestDelete(album)"
-            />
-          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            class="text-xs shrink-0 h-9 touch-manipulation sm:h-8"
+            @click="openEditDialog(album)"
+          >
+            <div class="i-lucide-pencil mr-1.5 size-3.5" />
+            <span>{{ $t('ai_config.edit') }}</span>
+          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="shrink-0 h-9 w-9 touch-manipulation sm:h-8 sm:w-8"
+                :aria-label="$t('albums.more_actions')"
+              >
+                <div class="i-lucide-ellipsis-vertical size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="w-44">
+              <DropdownMenuItem @click="toggleVisibility(album)">
+                <div :class="album.isPublic ? 'i-lucide-lock' : 'i-lucide-globe'" class="mr-2 size-4" />
+                <span>{{ album.isPublic ? $t('albums.make_private') : $t('albums.make_public') }}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem as-child>
+                <NuxtLink :to="localePath(`/albums/${album.slug}`)">
+                  <div class="i-lucide-external-link mr-2 size-4" />
+                  <span>{{ $t('albums.view_public') }}</span>
+                </NuxtLink>
+              </DropdownMenuItem>
+              <template v-if="filterMode === 'all' && !searchQuery.trim()">
+                <DropdownMenuSeparator />
+                <DropdownMenuItem :disabled="idx === 0 || Boolean(reorderingSlug)" @click="moveAlbum(album, 'up')">
+                  <div class="i-lucide-arrow-up mr-2 size-4" />
+                  <span>{{ $t('albums.move_up') }}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem :disabled="idx === filteredAlbums.length - 1 || Boolean(reorderingSlug)" @click="moveAlbum(album, 'down')">
+                  <div class="i-lucide-arrow-down mr-2 size-4" />
+                  <span>{{ $t('albums.move_down') }}</span>
+                </DropdownMenuItem>
+              </template>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem class="text-destructive focus:text-destructive" @click="requestDelete(album)">
+                <div class="i-lucide-trash-2 mr-2 size-4" />
+                <span>{{ $t('ai_config.delete') }}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </article>
     </div>
@@ -769,100 +830,180 @@ function getThumb(photo: IPhoto): string {
       </Button>
     </div>
 
-    <!-- 新建 / 编辑相册弹窗 -->
+    <!-- 新建 / 编辑相册弹窗（实时预览 + 与照片管理互通 + Cmd/Ctrl+S 快捷保存） -->
     <Dialog v-model:open="formOpen">
-      <DialogContent class="p-0 rounded-none flex flex-col gap-0 h-[100dvh] max-h-[100dvh] max-w-none w-screen overflow-hidden sm:rounded-lg sm:h-auto sm:max-h-[90dvh] sm:max-w-lg">
+      <DialogContent class="p-0 rounded-none flex flex-col gap-0 h-[100dvh] max-h-[100dvh] max-w-none w-screen overflow-hidden sm:rounded-lg sm:h-auto sm:max-h-[90dvh] sm:max-w-xl">
         <DialogHeader class="px-4 py-3 border-b shrink-0 sm:px-5">
-          <DialogTitle>{{ editingSlug ? $t('albums.edit') : $t('albums.create') }}</DialogTitle>
+          <div class="pr-8 flex gap-2 items-center">
+            <DialogTitle class="text-base">
+              {{ isEditing ? $t('albums.edit') : $t('albums.create') }}
+            </DialogTitle>
+            <Badge v-if="hasUnsavedFormChanges" variant="secondary" class="text-[10px] px-1.5 py-0">
+              {{ $t('edit_photo.unsaved') }}
+            </Badge>
+          </div>
         </DialogHeader>
 
-        <div class="p-4 flex flex-1 flex-col gap-3.5 overflow-y-auto sm:p-5">
-          <div class="flex flex-col gap-1.5">
-            <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_title') }}</Label>
-            <Input v-model="form.title" :placeholder="$t('albums.field_title_placeholder')" />
-          </div>
-
-          <div v-if="!editingSlug" class="flex flex-col gap-1.5">
-            <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_slug') }}</Label>
-            <Input v-model="form.slug" :placeholder="$t('albums.field_slug_placeholder')" />
-            <p class="text-[11px] text-muted-foreground font-mono">
-              {{ $t('albums.url_preview') }}: /albums/{{ slugPreview }}
-            </p>
-          </div>
-
-          <div class="flex flex-col gap-1.5">
-            <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_subhead') }}</Label>
-            <Input v-model="form.subhead" />
-          </div>
-
-          <div class="gap-3 grid grid-cols-1 sm:grid-cols-2">
-            <div class="flex flex-col gap-1.5">
-              <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_location') }}</Label>
-              <Input v-model="form.locationName" />
+        <form class="flex flex-1 flex-col min-h-0" @submit.prevent="saveAlbum(false)">
+          <div class="p-4 flex flex-1 flex-col gap-4 overflow-y-auto sm:p-5">
+            <!-- 实时相册封面预览卡（编辑模式支持一键直达封面/照片管理） -->
+            <div class="p-3 border rounded-xl bg-muted/25 flex gap-3 items-center">
+              <div class="rounded-lg bg-muted flex shrink-0 h-16 w-24 items-center justify-center relative overflow-hidden">
+                <img
+                  v-if="editingAlbum?.cover?.url"
+                  :src="editingAlbum.cover.url"
+                  class="h-full w-full object-cover"
+                  :alt="form.title || editingAlbum.title"
+                >
+                <div v-else class="i-lucide-images text-muted-foreground size-6" />
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex gap-1.5 items-center">
+                  <p class="text-sm font-semibold truncate">
+                    {{ form.title.trim() || $t('albums.field_title_placeholder') }}
+                  </p>
+                  <Badge :variant="form.isPublic ? 'secondary' : 'outline'" class="text-[10px] px-1.5 py-0 shrink-0">
+                    {{ form.isPublic ? $t('albums.public_badge') : $t('albums.private_badge') }}
+                  </Badge>
+                </div>
+                <p class="text-xs text-muted-foreground mt-0.5 truncate">
+                  {{ form.subhead.trim() || form.description.trim() || `/albums/${isEditing ? editingAlbum?.slug : slugPreview}` }}
+                </p>
+                <div v-if="editingAlbum" class="mt-1.5 flex items-center">
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    class="text-xs p-0 h-auto"
+                    @click="jumpToManagePhotosFromEdit"
+                  >
+                    <div class="i-lucide-images mr-1 size-3" />
+                    <span>{{ $t('albums.change_cover') }} ({{ editingAlbum.photoCount }})</span>
+                  </Button>
+                </div>
+              </div>
             </div>
+
             <div class="flex flex-col gap-1.5">
-              <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_sort_order') }}</Label>
-              <Input v-model.number="form.sortOrder" type="number" />
+              <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_title') }}</Label>
+              <Input v-model="form.title" :placeholder="$t('albums.field_title_placeholder')" autofocus />
             </div>
+
+            <div v-if="!isEditing" class="flex flex-col gap-1.5">
+              <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_slug') }}</Label>
+              <Input v-model="form.slug" :placeholder="$t('albums.field_slug_placeholder')" />
+              <p class="text-[11px] text-muted-foreground font-mono">
+                {{ $t('albums.url_preview') }}: /albums/{{ slugPreview }}
+              </p>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_subhead') }}</Label>
+              <Input v-model="form.subhead" />
+            </div>
+
+            <div class="gap-3 grid grid-cols-1 sm:grid-cols-2">
+              <div class="flex flex-col gap-1.5">
+                <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_location') }}</Label>
+                <Input v-model="form.locationName" />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_sort_order') }}</Label>
+                <Input v-model.number="form.sortOrder" type="number" />
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+              <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_description') }}</Label>
+              <Textarea v-model="form.description" class="min-h-20 resize-y" />
+            </div>
+
+            <label class="p-3 border rounded-lg bg-muted/30 flex gap-2.5 cursor-pointer select-none items-center">
+              <Checkbox v-model="form.isPublic" />
+              <span class="text-sm">{{ $t('albums.field_public') }}</span>
+            </label>
           </div>
 
-          <div class="flex flex-col gap-1.5">
-            <Label class="text-xs text-muted-foreground font-medium">{{ $t('albums.field_description') }}</Label>
-            <Textarea v-model="form.description" class="min-h-20 resize-y" />
-          </div>
+          <!-- 底部操作栏：移动端等宽大按钮，桌面端紧凑右对齐 + 快捷键提示 -->
+          <DialogFooter class="px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t bg-muted/20 flex shrink-0 flex-col gap-2 sm:px-5 sm:pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <span class="text-[11px] text-muted-foreground font-mono hidden sm:inline">
+              ⌘/Ctrl + S
+            </span>
 
-          <label class="p-3 border rounded-lg bg-muted/30 flex gap-2.5 cursor-pointer select-none items-center">
-            <Checkbox v-model="form.isPublic" />
-            <span class="text-sm">{{ $t('albums.field_public') }}</span>
-          </label>
-        </div>
+            <!-- 编辑模式底部按钮 -->
+            <div v-if="isEditing" class="flex gap-2 w-full sm:w-auto">
+              <Button type="button" variant="outline" class="flex-1 h-10 sm:flex-none sm:h-9" :disabled="saving" @click="formOpen = false">
+                {{ $t('edit_photo.cancel') }}
+              </Button>
+              <ProButton type="submit" class="flex-1 h-10 sm:flex-none sm:h-9" :loading="saving" :disabled="!form.title.trim()">
+                {{ $t('ai_config.save') }}
+              </ProButton>
+            </div>
 
-        <DialogFooter class="px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t bg-muted/20 flex shrink-0 flex-row gap-2 justify-end sm:px-5 sm:pb-3">
-          <Button variant="outline" :disabled="saving" @click="formOpen = false">
-            {{ $t('edit_photo.cancel') }}
-          </Button>
-          <ProButton :loading="saving" :disabled="!form.title.trim()" @click="saveAlbum">
-            {{ $t('ai_config.save') }}
-          </ProButton>
-        </DialogFooter>
+            <!-- 新建模式底部按钮：支持「仅创建」与「创建并选图」一步闭环 -->
+            <div v-else class="flex flex-col-reverse gap-2 w-full sm:flex-row sm:w-auto">
+              <div class="flex gap-2">
+                <Button type="button" variant="outline" class="flex-1 h-10 sm:flex-none sm:h-9" :disabled="saving" @click="formOpen = false">
+                  {{ $t('edit_photo.cancel') }}
+                </Button>
+                <Button type="button" variant="secondary" class="flex-1 h-10 sm:flex-none sm:h-9" :disabled="saving || !form.title.trim()" @click="saveAlbum(false)">
+                  {{ $t('albums.create_only') }}
+                </Button>
+              </div>
+              <ProButton type="button" class="h-10 w-full sm:h-9 sm:w-auto" :loading="saving" :disabled="!form.title.trim()" @click="saveAlbum(true)">
+                <div class="i-lucide-image-plus mr-1.5 size-4" />
+                <span>{{ $t('albums.create_and_add') }}</span>
+              </ProButton>
+            </div>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
 
-    <!-- 管理相册照片弹窗（支持相册内管理 + 从图库直接多选添加） -->
+    <!-- 管理相册照片弹窗（支持相册内管理 + 从图库直接多选添加 + 全响应式按钮） -->
     <Dialog v-model:open="photosDialogOpen">
       <DialogContent class="p-0 rounded-none flex flex-col gap-0 h-[100dvh] max-h-[100dvh] max-w-none w-screen overflow-hidden sm:rounded-lg sm:h-[88dvh] sm:max-h-[88dvh] sm:max-w-4xl">
         <DialogHeader class="px-4 py-3 border-b shrink-0 sm:px-5">
-          <div class="pr-8 flex flex-wrap gap-2 items-center justify-between">
-            <div>
-              <DialogTitle class="text-base">
+          <div class="pr-8 flex gap-2 items-start justify-between">
+            <div class="min-w-0">
+              <DialogTitle class="text-base truncate">
                 {{ activeAlbum?.title }}
               </DialogTitle>
-              <DialogDescription class="text-xs mt-0.5">
+              <DialogDescription class="text-xs mt-0.5 line-clamp-1">
                 {{ $t('albums.manage_photos_desc') }}
               </DialogDescription>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              class="text-xs shrink-0 h-8"
+              @click="jumpToEditFromPhotos"
+            >
+              <div class="i-lucide-pencil mr-1 size-3" />
+              <span>{{ $t('albums.edit_info') }}</span>
+            </Button>
           </div>
 
-          <!-- 双标签切换：相册内照片 / 从图库添加 -->
-          <div class="mt-3 flex gap-1.5">
+          <!-- 双标签切换：移动端 50/50 等宽分段控件，桌面端紧凑自适应 -->
+          <div class="mt-3 p-1 rounded-lg bg-muted/70 gap-1 grid grid-cols-2 w-full sm:inline-flex sm:w-auto">
             <button
               type="button"
-              class="text-xs font-medium px-3 py-1.5 rounded-md flex gap-1.5 transition-colors items-center"
-              :class="photosDialogTab === 'in_album' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'"
+              class="text-xs font-medium px-3 py-1.5 rounded-md flex gap-1.5 transition-all items-center justify-center touch-manipulation"
+              :class="photosDialogTab === 'in_album' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
               @click="switchPhotosTab('in_album')"
             >
-              <div class="i-lucide-images size-3.5" />
-              <span>{{ $t('albums.tab_in_album', { count: albumPhotos.length }) }}</span>
+              <div class="i-lucide-images shrink-0 size-3.5" />
+              <span class="truncate">{{ $t('albums.tab_in_album', { count: albumPhotos.length }) }}</span>
             </button>
             <button
               type="button"
-              class="text-xs font-medium px-3 py-1.5 rounded-md flex gap-1.5 transition-colors items-center"
-              :class="photosDialogTab === 'add_photos' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'"
+              class="text-xs font-medium px-3 py-1.5 rounded-md flex gap-1.5 transition-all items-center justify-center touch-manipulation"
+              :class="photosDialogTab === 'add_photos' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
               @click="switchPhotosTab('add_photos')"
             >
-              <div class="i-lucide-image-plus size-3.5" />
-              <span>{{ $t('albums.tab_add_photos') }}</span>
-              <Badge v-if="selectedAddIds.size > 0" variant="secondary" class="text-[10px] px-1.5 py-0 h-4">
+              <div class="i-lucide-image-plus shrink-0 size-3.5" />
+              <span class="truncate">{{ $t('albums.tab_add_photos') }}</span>
+              <Badge v-if="selectedAddIds.size > 0" variant="default" class="text-[10px] px-1.5 py-0 shrink-0 h-4">
                 {{ selectedAddIds.size }}
               </Badge>
             </button>
@@ -870,7 +1011,7 @@ function getThumb(photo: IPhoto): string {
         </DialogHeader>
 
         <!-- Tab 1: 相册内照片 -->
-        <div v-if="photosDialogTab === 'in_album'" class="p-4 flex-1 overflow-y-auto sm:p-5">
+        <div v-if="photosDialogTab === 'in_album'" class="p-3.5 flex-1 overflow-y-auto sm:p-5">
           <div v-if="loadingAlbumPhotos" class="gap-2.5 grid grid-cols-2 md:grid-cols-4 sm:grid-cols-3">
             <Skeleton v-for="i in 8" :key="i" class="rounded-lg aspect-[4/3]" />
           </div>
@@ -886,7 +1027,7 @@ function getThumb(photo: IPhoto): string {
               }"
             >
               <div
-                class="rounded-md bg-muted w-full aspect-[4/3] cursor-pointer relative overflow-hidden"
+                class="rounded-md bg-muted w-full aspect-[4/3] cursor-pointer relative overflow-hidden touch-manipulation"
                 @click="toggleRemoveSelection(photo.id)"
               >
                 <img
@@ -921,7 +1062,7 @@ function getThumb(photo: IPhoto): string {
                 <Button
                   size="sm"
                   variant="outline"
-                  class="text-[11px] px-2 flex-1 h-7"
+                  class="text-[11px] px-2 flex-1 h-8 touch-manipulation sm:h-7"
                   :disabled="activeAlbum?.coverPhotoId === photo.id"
                   @click="setAlbumCover(photo.id)"
                 >
@@ -930,7 +1071,7 @@ function getThumb(photo: IPhoto): string {
                 <Button
                   size="icon"
                   variant="ghost"
-                  class="text-destructive h-7 w-7"
+                  class="text-destructive shrink-0 h-8 w-8 touch-manipulation sm:h-7 sm:w-7"
                   :title="$t('albums.remove_photo')"
                   @click="removePhotoFromAlbum(photo.id)"
                 >
@@ -954,14 +1095,14 @@ function getThumb(photo: IPhoto): string {
 
         <!-- Tab 2: 从图库直接挑选照片添加到相册 -->
         <div v-else class="flex flex-1 flex-col min-h-0">
-          <!-- 图库搜索栏 -->
-          <div class="px-4 py-2.5 border-b bg-muted/20 flex shrink-0 flex-wrap gap-2 items-center justify-between sm:px-5">
-            <div class="flex-1 min-w-48 relative">
+          <!-- 图库搜索栏：移动端两行规整排布，桌面端单行对齐 -->
+          <div class="px-4 py-2.5 border-b bg-muted/20 flex shrink-0 flex-col gap-2 sm:px-5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="w-full relative sm:flex-1">
               <div class="i-lucide-search text-muted-foreground size-4 pointer-events-none left-3 top-1/2 absolute -translate-y-1/2" />
               <Input
                 v-model="librarySearch"
                 :placeholder="$t('albums.picker_search_placeholder')"
-                class="pl-9 pr-8 h-8"
+                class="pl-9 pr-8 h-9 sm:h-8"
               />
               <button
                 v-if="librarySearch"
@@ -972,15 +1113,15 @@ function getThumb(photo: IPhoto): string {
                 <div class="i-lucide-x size-3.5" />
               </button>
             </div>
-            <div class="flex gap-1.5 items-center">
-              <Button variant="outline" size="sm" class="text-xs h-8" @click="selectAllVisibleForAdd">
+            <div class="flex gap-1.5 items-center justify-between sm:shrink-0 sm:justify-end">
+              <Button variant="outline" size="sm" class="text-xs flex-1 h-8 sm:flex-none" @click="selectAllVisibleForAdd">
                 {{ $t('albums.picker_select_all_visible') }}
               </Button>
               <Button
                 v-if="selectedAddIds.size > 0"
                 variant="ghost"
                 size="sm"
-                class="text-xs h-8"
+                class="text-xs shrink-0 h-8"
                 @click="clearAddSelection"
               >
                 {{ $t('albums.picker_clear_selection') }}
@@ -989,7 +1130,7 @@ function getThumb(photo: IPhoto): string {
           </div>
 
           <!-- 图库照片多选网格 -->
-          <div class="p-4 flex-1 overflow-y-auto sm:p-5">
+          <div class="p-3.5 flex-1 overflow-y-auto sm:p-5">
             <div v-if="libraryLoading && libraryPhotos.length === 0" class="gap-2 grid grid-cols-3 md:grid-cols-5 sm:grid-cols-4">
               <Skeleton v-for="i in 15" :key="i" class="rounded-md aspect-square" />
             </div>
@@ -1057,39 +1198,41 @@ function getThumb(photo: IPhoto): string {
           </div>
         </div>
 
-        <!-- 弹窗底部操作栏（支持批量移出或确认添加） -->
-        <DialogFooter class="px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t bg-muted/20 flex shrink-0 flex-row gap-2 items-center justify-between sm:px-5 sm:pb-3">
+        <!-- 弹窗底部操作栏：移动端等宽大按钮不挤压，桌面端左右分布 -->
+        <DialogFooter class="px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t bg-muted/20 flex shrink-0 flex-col gap-2 sm:px-5 sm:pb-3 sm:flex-row sm:items-center sm:justify-between">
           <template v-if="photosDialogTab === 'in_album'">
-            <span class="text-xs text-muted-foreground">
+            <span class="text-xs text-muted-foreground hidden sm:inline">
               {{ selectedRemoveIds.size > 0 ? $t('albums.picker_selected_count', { count: selectedRemoveIds.size }) : $t('albums.photo_count', { count: albumPhotos.length }) }}
             </span>
-            <div class="flex gap-2 items-center">
+            <div class="flex gap-2 w-full sm:w-auto">
               <ProButton
                 v-if="selectedRemoveIds.size > 0"
                 variant="destructive"
                 size="sm"
+                class="flex-1 h-10 sm:flex-none sm:h-9"
                 :loading="removingBatch"
                 @click="removeSelectedPhotosFromAlbum"
               >
                 <div class="i-lucide-trash-2 mr-1 size-3.5" />
                 <span>{{ $t('albums.batch_remove_selected', { count: selectedRemoveIds.size }) }}</span>
               </ProButton>
-              <Button variant="outline" size="sm" @click="photosDialogOpen = false">
+              <Button variant="outline" size="sm" class="flex-1 h-10 sm:flex-none sm:h-9" @click="photosDialogOpen = false">
                 {{ $t('admin.exit_batch') }}
               </Button>
             </div>
           </template>
 
           <template v-else>
-            <span class="text-xs text-muted-foreground">
+            <span class="text-xs text-muted-foreground hidden sm:inline">
               {{ $t('albums.picker_selected_count', { count: selectedAddIds.size }) }}
             </span>
-            <div class="flex gap-2 items-center">
-              <Button variant="outline" size="sm" @click="photosDialogOpen = false">
+            <div class="flex gap-2 w-full sm:w-auto">
+              <Button variant="outline" size="sm" class="flex-1 h-10 sm:flex-none sm:h-9" @click="photosDialogOpen = false">
                 {{ $t('edit_photo.cancel') }}
               </Button>
               <ProButton
                 size="sm"
+                class="flex-1 h-10 sm:flex-none sm:h-9"
                 :loading="addingPhotos"
                 :disabled="selectedAddIds.size === 0"
                 @click="confirmAddSelectedPhotos"
@@ -1103,20 +1246,20 @@ function getThumb(photo: IPhoto): string {
       </DialogContent>
     </Dialog>
 
-    <!-- 删除相册确认弹窗 -->
+    <!-- 删除相册确认弹窗（移动端安全边距 + 等宽按钮） -->
     <Dialog v-model:open="deleteOpen">
-      <DialogContent class="sm:max-w-md">
+      <DialogContent class="rounded-xl max-w-[calc(100vw-2rem)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{{ $t('albums.delete_confirm_title') }}</DialogTitle>
           <DialogDescription>
             {{ $t('albums.delete_confirm_desc', { title: deleteTarget?.title || '' }) }}
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter class="gap-2">
-          <Button variant="outline" :disabled="deleting" @click="deleteOpen = false">
+        <DialogFooter class="flex flex-row gap-2 sm:justify-end">
+          <Button variant="outline" class="flex-1 h-10 sm:flex-none sm:h-9" :disabled="deleting" @click="deleteOpen = false">
             {{ $t('edit_photo.cancel') }}
           </Button>
-          <ProButton variant="destructive" :loading="deleting" @click="confirmDelete">
+          <ProButton variant="destructive" class="flex-1 h-10 sm:flex-none sm:h-9" :loading="deleting" @click="confirmDelete">
             {{ $t('admin.delete_confirm_action') }}
           </ProButton>
         </DialogFooter>

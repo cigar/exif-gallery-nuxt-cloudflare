@@ -136,6 +136,32 @@ upload_photo:
   upload_success: 上传成功 {title}
   upload_failed: 上传失败
   derivatives_warning: 相册缩略图未全部生成
+  studio_title: 上传照片
+  studio_desc: 拖入照片自动解析 EXIF、浏览器端无损压缩，并支持 AI 智能补全与自动归入相册
+  advanced_settings: 压缩与 AI 设置
+  target_album: 上传后自动归入相册
+  target_album_none: 不指定相册
+  batch_tags: 批量附加标签
+  batch_tags_placeholder: 输入标签用逗号分隔（如：旅行,秋色）
+  apply_batch_tags: 应用到队列
+  dropzone_title: 拖拽照片到这里，或点击选择文件
+  dropzone_hint: 支持多选批量上传 • JPEG / PNG / WebP / AVIF / HEIC
+  dropzone_select: 选择照片
+  dropzone_add_more: 继续添加照片（支持拖拽至此）
+  dropzone_feature_exif: 自动保留 EXIF
+  dropzone_feature_compress: 浏览器端多格式压缩
+  dropzone_feature_ai: AI 自动识图打标
+  status_compressing: 压缩中
+  status_ai: AI 识图中
+  status_uploading: 上传中
+  status_ready: 已就绪
+  more_details: 详细参数
+  hide_details: 收起参数
+  remove_item: 移除
+  title_placeholder: 输入照片标题...
+  caption_placeholder: 添加一句简短配文（可选）...
+  album_assigned: 已自动归入相册「{title}」
+  batch_tags_applied: 已为队列中的 {count} 张照片追加标签
 edit_photo:
   title: 编辑照片
   cancel: 取消
@@ -383,6 +409,14 @@ albums:
   no_cover_hint: 暂无封面，点击添加照片
   no_match_filter: 没有符合筛选条件的相册
   stats_summary: '{total} 个相册 • {public} 公开 • {private} 私密'
+  create_and_add: 创建并选图
+  create_only: 仅创建
+  more_actions: 更多操作
+  make_public: 设为公开
+  make_private: 设为私密
+  change_cover: 更换封面 / 选图
+  edit_info: 编辑信息
+  slug_auto_hint: 留空自动生成随机标识
 insights:
   title: 拍摄统计与足迹
   desc: 器材使用偏好、焦段分布、拍摄趋势与地理足迹一览

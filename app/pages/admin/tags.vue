@@ -118,7 +118,7 @@ async function confirmDelete() {
 </script>
 
 <template>
-  <div class="mx-auto p-4 flex flex-col gap-4 max-w-5xl">
+  <div class="mx-auto p-3 flex flex-col gap-4 max-w-7xl w-full sm:p-4">
     <div class="p-4 border rounded-lg bg-card flex flex-wrap gap-3 items-center justify-between">
       <div>
         <h1 class="text-lg font-semibold">

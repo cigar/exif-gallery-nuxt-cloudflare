@@ -81,6 +81,7 @@ export default eventHandler(async (event) => {
     .map(result => result.value)
 
   const galleryDerivatives: number[] = []
+  let createdPhotoId: string | undefined
   if (successfulUploads.length > 0) {
     const fileEntry = successfulUploads.reduce<Partial<Photo>>((acc, upload) => {
       acc[upload.type] = upload.pathname
@@ -132,6 +133,7 @@ export default eventHandler(async (event) => {
       }
 
       const photoId = newPhoto[0]!.id
+      createdPhotoId = photoId
       if (newPhoto[0]!.hidden === false) {
         for (const width of GALLERY_WIDTHS) {
           const file = formData.get(`gallery${width}`)
@@ -182,6 +184,7 @@ export default eventHandler(async (event) => {
 
   return {
     success: successfulUploads.length > 0,
+    photoId: createdPhotoId,
     uploaded: successfulUploads,
     galleryDerivatives,
     errors: errors.length > 0 ? errors : undefined,

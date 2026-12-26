@@ -116,7 +116,7 @@ const WORLD_LAND_PATHS = [
 </script>
 
 <template>
-  <section class="mx-auto p-4 flex flex-col gap-6 max-w-6xl md:p-8">
+  <section class="mx-auto px-3 py-4 flex flex-col gap-6 max-w-7xl w-full md:p-8 sm:px-4">
     <div>
       <h1 class="text-2xl tracking-tight font-semibold">
         {{ $t('insights.title') }}

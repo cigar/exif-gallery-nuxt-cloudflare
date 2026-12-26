@@ -30,7 +30,7 @@ const links = computed(() => [{
     :links="links"
     :show-logout="true"
   />
-  <div class="pb-16 md:pb-0">
+  <div class="pb-16 max-w-full w-full overflow-x-clip md:pb-0">
     <slot />
   </div>
 </template>

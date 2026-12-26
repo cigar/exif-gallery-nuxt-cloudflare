@@ -8,6 +8,7 @@ const props = defineProps<{
   compressFile?: compressFiles
   aiLoading?: boolean
   uploadLoading?: boolean
+  canUseAi?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -17,7 +18,6 @@ const emit = defineEmits<{
 }>()
 
 const { config: uploadConfig } = useUploadConfig()
-const { config: aiConfig } = useAIConfig()
 const { loggedIn } = useUserSession()
 
 const photo = defineModel<IPhotoForm>({ required: true })
@@ -34,6 +34,20 @@ const compressLoading = computed(() =>
   || props.compressFile?.thumbnail === 'loading',
 )
 
+const previewUrl = ref('')
+watch(() => props.file, (file) => {
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value)
+  }
+  previewUrl.value = file ? URL.createObjectURL(file) : ''
+}, { immediate: true })
+
+onBeforeUnmount(() => {
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value)
+  }
+})
+
 let viewer: Viewer | undefined
 const viewerRef = ref<HTMLElement>()
 
@@ -42,109 +56,281 @@ onMounted(() => {
     return
   viewer = new Viewer(viewerRef.value, {
     transition: false,
+    navbar: false,
     toolbar: {
-      prev: 1,
       zoomIn: 1,
       oneToOne: 1,
       reset: 1,
       zoomOut: 1,
-      next: 1,
     },
   })
 })
 
-watch(() => [props.file, props.compressFile], async () => {
+watch(previewUrl, async () => {
   await nextTick()
-  if (viewer)
-    viewer.update()
+  viewer?.update()
 })
 
 onUnmounted(() => {
-  if (viewer)
-    viewer.destroy()
+  viewer?.destroy()
 })
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024)
+    return `${bytes} B`
+  if (bytes < 1024 * 1024)
+    return `${(bytes / 1024).toFixed(0)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+interface FormatChip {
+  label: string
+  loading: boolean
+  size?: string
+}
+
+const formatChips = computed<FormatChip[]>(() => {
+  const chips: FormatChip[] = [
+    { label: 'Original', loading: false, size: formatBytes(props.file.size) },
+  ]
+  if (uploadConfig.value.enableCompression) {
+    const entries: Array<[string, File | 'loading' | undefined, boolean]> = [
+      ['JPEG', props.compressFile?.jpeg, uploadConfig.value.formats.jpeg],
+      ['WebP', props.compressFile?.webp, uploadConfig.value.formats.webp],
+      ['AVIF', props.compressFile?.avif, uploadConfig.value.formats.avif],
+    ]
+    for (const [label, item, enabled] of entries) {
+      if (!enabled || !item)
+        continue
+      chips.push({
+        label,
+        loading: item === 'loading',
+        size: item instanceof File ? formatBytes(item.size) : undefined,
+      })
+    }
+  }
+  if (uploadConfig.value.formats.thumbnail && props.compressFile?.thumbnail) {
+    const thumb = props.compressFile.thumbnail
+    chips.push({
+      label: 'Thumb',
+      loading: thumb === 'loading',
+      size: thumb instanceof File ? formatBytes(thumb.size) : undefined,
+    })
+  }
+  return chips
+})
+
+const bestCompressedSize = computed(() => {
+  const candidates = [props.compressFile?.webp, props.compressFile?.avif, props.compressFile?.jpeg]
+  for (const c of candidates) {
+    if (c instanceof File)
+      return formatBytes(c.size)
+  }
+  return null
+})
+
+const exifLine = computed(() => {
+  const parts: string[] = []
+  const camera = formatCameraText(photo.value)
+  if (camera && camera !== '--')
+    parts.push(camera)
+  const exposure = formatExposure(photo.value).filter(Boolean)
+  if (exposure.length)
+    parts.push(exposure.join(' · '))
+  if (photo.value.focalLength)
+    parts.push(`${toFixed(photo.value.focalLength, 1)}mm`)
+  if (photo.value.takenAt)
+    parts.push(formatDate(photo.value.takenAt))
+  return parts.join(' • ')
+})
+
+const tagList = computed(() =>
+  photo.value.tags ? photo.value.tags.split(',').map(s => s.trim()).filter(Boolean) : [],
+)
 </script>
 
 <template>
-  <Card class="p4 relative">
-    <Collapsible v-model:open="isOpen" class="flex flex-col gap-4">
-      <div class="flex gap-2 justify-between lt-md:flex-col">
-        <div class="flex flex-col gap-2">
-          <div class="flex flex-wrap gap-2 items-center">
-            <span class="mr-2">{{ file.name }}</span>
-            <Tag
-              v-for="tag in (photo.tags ? photo.tags.split(',') : [])"
-              :key="tag"
-              :label="tag"
-            />
-          </div>
-          <div class="flex flex-wrap gap-4 items-center">
-            <span class="text-lg font-medium">{{ photo.title || $t('upload_photo.untitled') }}</span>
-            <span class="text-sm text-muted-foreground">{{ photo.caption }}</span>
-          </div>
-          <div class="flex flex-1 flex-wrap gap-6 items-start">
-            <div ref="viewerRef" class="flex flex-wrap gap-4">
-              <UploadPhotoImage type="original" :file="file" />
-              <template v-if="uploadConfig.enableCompression">
-                <UploadPhotoImage v-if="uploadConfig.formats.jpeg" type="JPEG" :file="compressFile?.jpeg" />
-                <UploadPhotoImage v-if="uploadConfig.formats.webp" type="WebP" :file="compressFile?.webp" />
-                <UploadPhotoImage v-if="uploadConfig.formats.avif" type="AVIF" :file="compressFile?.avif" />
-              </template>
-              <UploadPhotoImage v-if="uploadConfig.formats.thumbnail" type="thumbnail" :file="compressFile?.thumbnail" />
-            </div>
+  <article
+    class="border rounded-xl bg-card transition-all overflow-hidden"
+    :class="{
+      'border-primary/40 shadow-sm': isOpen,
+      'opacity-80': uploadLoading,
+    }"
+  >
+    <div class="p-3 flex flex-col gap-3 sm:p-4 sm:flex-row sm:gap-4">
+      <!-- 左侧：高清 4:3 预览图 + 状态徽章 + 体积对比 -->
+      <div
+        ref="viewerRef"
+        class="rounded-lg bg-muted shrink-0 w-full aspect-[16/10] relative overflow-hidden sm:w-48 sm:aspect-[4/3]"
+      >
+        <img
+          v-if="previewUrl"
+          :src="previewUrl"
+          :alt="photo.title || file.name"
+          class="h-full w-full cursor-zoom-in object-cover"
+        >
 
-            <div class="text-xs text-muted-foreground font-mono flex flex-1 flex-col gap-1.5 min-w-0 sm:text-sm sm:gap-2 sm:min-w-[200px]">
-              <span>{{ formatCameraText(photo) }}</span>
-              <span>{{ formatExposure(photo).join(' • ') }}</span>
-              <span>{{ photo.focalLength ? toFixed(photo.focalLength, 1) : '--' }}mm <span
-                v-if="photo.focalLengthIn35mmFormat"
-                :title="$t('camera_lens.focal_length_35mm')"
-                class="op-50"
-              >{{ photo.focalLengthIn35mmFormat }}mm</span> • {{ photo.exposureCompensation ? `${photo.exposureCompensation > 0 ? '+' : ''}${photo.exposureCompensation.toFixed(1)}ev` : '0ev' }}</span>
-              <span>{{ formatDate(photo.takenAt) }}</span>
-            </div>
+        <!-- 左上角处理状态徽章 -->
+        <div class="left-2 top-2 absolute">
+          <span
+            v-if="uploadLoading"
+            class="text-[11px] text-white font-medium px-2 py-0.5 rounded-full bg-primary/90 flex gap-1 items-center backdrop-blur-sm"
+          >
+            <div class="i-lucide-loader-2 size-3 animate-spin" />
+            <span>{{ $t('upload_photo.status_uploading') }}</span>
+          </span>
+          <span
+            v-else-if="aiLoading"
+            class="text-[11px] text-white font-medium px-2 py-0.5 rounded-full bg-violet-600/90 flex gap-1 items-center backdrop-blur-sm"
+          >
+            <div class="i-lucide-sparkles size-3 animate-pulse" />
+            <span>{{ $t('upload_photo.status_ai') }}</span>
+          </span>
+          <span
+            v-else-if="compressLoading"
+            class="text-[11px] text-white font-medium px-2 py-0.5 rounded-full bg-amber-600/90 flex gap-1 items-center backdrop-blur-sm"
+          >
+            <div class="i-lucide-loader-2 size-3 animate-spin" />
+            <span>{{ $t('upload_photo.status_compressing') }}</span>
+          </span>
+          <span
+            v-else
+            class="text-[11px] text-white font-medium px-2 py-0.5 rounded-full bg-emerald-600/85 flex gap-1 items-center backdrop-blur-sm"
+          >
+            <div class="i-lucide-check size-3" />
+            <span>{{ $t('upload_photo.status_ready') }}</span>
+          </span>
+        </div>
+
+        <!-- 左下角体积对比胶囊 -->
+        <div class="text-[10px] text-white font-mono px-2 py-0.5 rounded-full bg-black/60 bottom-2 left-2 absolute backdrop-blur-sm">
+          {{ formatBytes(file.size) }}
+          <template v-if="bestCompressedSize">
+            → {{ bestCompressedSize }}
+          </template>
+        </div>
+
+        <!-- 右上角移除按钮（移动端便捷关闭） -->
+        <button
+          type="button"
+          class="text-white rounded-full bg-black/55 flex h-7 w-7 transition-colors items-center right-2 top-2 justify-center absolute backdrop-blur-sm hover:bg-black/75 sm:hidden"
+          :disabled="uploadLoading"
+          :aria-label="$t('upload_photo.remove_item')"
+          @click="emit('close')"
+        >
+          <div class="i-lucide-x size-3.5" />
+        </button>
+      </div>
+
+      <!-- 中间：内联快速编辑区（标题、配文、EXIF 摘要、标签、格式明细） -->
+      <div class="flex flex-1 flex-col gap-2.5 min-w-0">
+        <!-- 文件名 + 桌面端移除按钮 -->
+        <div class="flex gap-2 items-center justify-between">
+          <div class="flex flex-1 gap-2 min-w-0 items-center">
+            <span class="text-xs text-muted-foreground font-mono truncate">{{ file.name }}</span>
+          </div>
+          <button
+            type="button"
+            class="text-muted-foreground p-1 rounded-md hidden transition-colors hover:text-destructive hover:bg-muted disabled:opacity-40 sm:inline-flex"
+            :disabled="uploadLoading"
+            :title="$t('upload_photo.remove_item')"
+            @click="emit('close')"
+          >
+            <div class="i-lucide-x size-4" />
+          </button>
+        </div>
+
+        <!-- 内联标题与配文输入框（各自独占一行，无需展开大表单即可微调） -->
+        <div class="flex flex-col gap-2">
+          <Input
+            v-model="photo.title"
+            :placeholder="$t('upload_photo.title_placeholder')"
+            class="text-sm font-medium h-9"
+          />
+          <Input
+            v-model="photo.caption"
+            :placeholder="$t('upload_photo.caption_placeholder')"
+            class="text-xs h-8"
+          />
+        </div>
+
+        <!-- EXIF 精炼行 + 标签胶囊 -->
+        <div class="flex flex-col gap-1.5">
+          <p v-if="exifLine" class="text-[11px] text-muted-foreground font-mono truncate">
+            {{ exifLine }}
+          </p>
+          <div v-if="tagList.length > 0" class="flex flex-wrap gap-1 items-center">
+            <Badge
+              v-for="tag in tagList"
+              :key="tag"
+              variant="secondary"
+              class="text-[11px] font-normal px-2 py-0"
+            >
+              #{{ tag }}
+            </Badge>
           </div>
         </div>
-        <div class="flex gap-2 w-full items-center justify-end md:flex-col md:w-auto md:items-end md:justify-center">
-          <ProButton
-            variant="outline"
-            class="flex-1 md:flex-initial md:w-fit"
-            :disabled="aiLoading || compressLoading || !loggedIn"
-            :loading="uploadLoading"
-            @click="loggedIn && emit('upload')"
-          >
-            <span>{{ $t('upload_photo.upload_button') }}</span>
-          </ProButton>
-          <ProButton
-            v-if="aiConfig.enabled"
-            variant="outline"
-            class="flex-1 md:flex-initial md:w-fit"
-            :loading="aiLoading"
-            @click="emit('generate')"
-          >
-            <span>{{ $t('upload_photo.ai_button') }}</span>
-          </ProButton>
+
+        <!-- 格式体积精简胶囊 + 操作按钮栏 -->
+        <div class="mt-auto pt-1 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-wrap gap-1.5 items-center">
+            <span
+              v-for="chip in formatChips"
+              :key="chip.label"
+              class="text-[10px] text-muted-foreground font-mono px-1.5 py-0.5 rounded bg-muted/70 inline-flex gap-1 items-center"
+            >
+              <span>{{ chip.label }}</span>
+              <span v-if="chip.loading" class="i-lucide-loader-2 size-2.5 animate-spin" />
+              <span v-else-if="chip.size">{{ chip.size }}</span>
+            </span>
+          </div>
+
+          <div class="flex gap-1.5 w-full items-center sm:w-auto">
+            <Button
+              variant="ghost"
+              size="sm"
+              class="text-xs px-2.5 h-9 touch-manipulation sm:h-8"
+              @click="isOpen = !isOpen"
+            >
+              <div :class="isOpen ? 'i-lucide-chevron-up' : 'i-lucide-sliders-horizontal'" class="mr-1 size-3.5" />
+              <span>{{ isOpen ? $t('upload_photo.hide_details') : $t('upload_photo.more_details') }}</span>
+            </Button>
+
+            <ProButton
+              v-if="canUseAi"
+              variant="outline"
+              size="sm"
+              class="text-xs flex-1 h-9 touch-manipulation sm:flex-none sm:h-8"
+              :loading="aiLoading"
+              :disabled="uploadLoading"
+              @click="emit('generate')"
+            >
+              <div class="i-lucide-sparkles mr-1 size-3.5" />
+              <span>{{ $t('upload_photo.ai_button') }}</span>
+            </ProButton>
+
+            <ProButton
+              size="sm"
+              class="text-xs flex-1 h-9 touch-manipulation sm:flex-none sm:h-8"
+              :disabled="aiLoading || compressLoading || !loggedIn"
+              :loading="uploadLoading"
+              @click="loggedIn && emit('upload')"
+            >
+              <div class="i-lucide-upload mr-1 size-3.5" />
+              <span>{{ $t('upload_photo.upload_button') }}</span>
+            </ProButton>
+          </div>
         </div>
       </div>
+    </div>
+
+    <!-- 展开的详细元数据编辑区（标签、时间地点、折叠语义描述与 EXIF） -->
+    <Collapsible v-model:open="isOpen">
       <CollapsibleContent>
-        <Card class="p4">
+        <div class="p-3.5 border-t bg-muted/15 sm:p-4">
           <UploadPhotoForm v-model="photo" />
-        </Card>
+        </div>
       </CollapsibleContent>
     </Collapsible>
-    <Button
-      variant="outline"
-      class="p-0 h-6 w-12 translate-x--50% translate-y-50% bottom-0 left-50% absolute bg-card!"
-      @click="isOpen = !isOpen"
-    >
-      <div :class="isOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" />
-    </Button>
-    <button
-      class="text-muted-foreground rounded-sm bg-accent opacity-70 ring-offset-background transition-opacity right-4 top-4 absolute focus:outline-none hover:opacity-100 disabled:pointer-events-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-      @click="emit('close')"
-    >
-      <div class="i-lucide-x size-4" />
-      <span class="sr-only">Close</span>
-    </button>
-  </Card>
+  </article>
 </template>

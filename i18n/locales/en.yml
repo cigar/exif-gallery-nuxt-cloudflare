@@ -136,6 +136,32 @@ upload_photo:
   upload_success: Uploaded {title}
   upload_failed: Upload failed
   derivatives_warning: Gallery thumbnails were not fully generated
+  studio_title: Upload Photos
+  studio_desc: Drop photos for automatic EXIF parsing, browser-side compression, AI tagging, and album assignment
+  advanced_settings: Compression & AI Settings
+  target_album: Auto-add to Album
+  target_album_none: No Album
+  batch_tags: Batch Tags
+  batch_tags_placeholder: Comma-separated tags (e.g. travel, autumn)
+  apply_batch_tags: Apply to Queue
+  dropzone_title: Drop photos here, or click to select
+  dropzone_hint: Multi-file upload supported • JPEG / PNG / WebP / AVIF / HEIC
+  dropzone_select: Select Photos
+  dropzone_add_more: Add more photos (or drop here)
+  dropzone_feature_exif: Preserves Full EXIF
+  dropzone_feature_compress: Local Multi-Format Compression
+  dropzone_feature_ai: AI Auto-Tagging
+  status_compressing: Compressing
+  status_ai: AI Analyzing
+  status_uploading: Uploading
+  status_ready: Ready
+  more_details: Details
+  hide_details: Hide Details
+  remove_item: Remove
+  title_placeholder: Photo title...
+  caption_placeholder: Add a short caption (optional)...
+  album_assigned: Added to album "{title}"
+  batch_tags_applied: Applied tags to {count} queued photos
 edit_photo:
   title: Edit Photo
   cancel: Cancel
@@ -383,6 +409,14 @@ albums:
   no_cover_hint: No cover yet — click to add photos
   no_match_filter: No albums match your filter
   stats_summary: '{total} albums • {public} public • {private} private'
+  create_and_add: Create & Add Photos
+  create_only: Create Only
+  more_actions: More actions
+  make_public: Make Public
+  make_private: Make Private
+  change_cover: Cover & Photos
+  edit_info: Edit Info
+  slug_auto_hint: auto-generated if blank
 insights:
   title: Insights & Footprints
   desc: Gear breakdown, focal length distribution, shooting cadence, and photo locations
