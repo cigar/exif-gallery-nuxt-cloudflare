@@ -321,6 +321,10 @@ admin:
   tags_sort_count: 按照片数
   tags_sort_name: 按名称
   tags_stats_summary: 共 {total} 个标签 • 累计标记 {usages} 次
+  tags_clean_unused: 清理未使用 ({count})
+  tags_clean_unused_title: 批量删除未使用的标签？
+  tags_clean_unused_desc: 将永久删除 {count} 个未关联任何照片的空标签，不会影响任何照片。
+  tags_clean_unused_success: 已清理 {count} 个未使用的标签
   config_title: 系统配置与状态
   config_desc: 查看图库统计、AI 服务链路状态并一键清理边缘缓存
   config_load_failed: 加载系统状态失败

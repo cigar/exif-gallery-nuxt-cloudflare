@@ -32,6 +32,9 @@ const deleteDialogOpen = ref(false)
 const deletingTag = ref<AdminTagItem | null>(null)
 const savingDelete = ref(false)
 
+const cleanUnusedDialogOpen = ref(false)
+const cleaningUnused = ref(false)
+
 const unusedCount = computed(() => tags.value.filter(tag => tag.photoCount === 0).length)
 const totalUsages = computed(() => tags.value.reduce((sum, tag) => sum + tag.photoCount, 0))
 
@@ -142,6 +145,32 @@ function resetFilters() {
   filterText.value = ''
   filterMode.value = 'all'
 }
+
+async function confirmCleanUnused() {
+  if (unusedCount.value === 0 || cleaningUnused.value)
+    return
+
+  cleaningUnused.value = true
+  try {
+    const res = await $fetch<{ success: boolean, deletedCount: number }>('/api/tags/unused', {
+      method: 'DELETE',
+    })
+    toast.success(t('admin.tags_clean_unused_success', { count: res.deletedCount }))
+    pStore.photosStore.clear()
+    cleanUnusedDialogOpen.value = false
+    if (filterMode.value === 'unused') {
+      filterMode.value = 'all'
+    }
+    await fetchTags()
+  }
+  catch (error: unknown) {
+    console.error(error)
+    toast.error(t('toast.delete_failed'))
+  }
+  finally {
+    cleaningUnused.value = false
+  }
+}
 </script>
 
 <template>
@@ -158,6 +187,16 @@ function resetFilters() {
           </p>
         </div>
         <div class="flex shrink-0 gap-2 items-center">
+          <Button
+            v-if="unusedCount > 0"
+            variant="outline"
+            size="sm"
+            class="text-destructive border-destructive/40 h-9 touch-manipulation hover:text-destructive hover:bg-destructive/10 sm:h-8"
+            @click="cleanUnusedDialogOpen = true"
+          >
+            <div class="i-lucide-trash-2 mr-1.5 size-3.5" />
+            <span>{{ $t('admin.tags_clean_unused', { count: unusedCount }) }}</span>
+          </Button>
           <TooltipIconButton
             icon="i-lucide-refresh-cw"
             :label="$t('admin.refresh')"
@@ -339,6 +378,26 @@ function resetFilters() {
             {{ $t('edit_photo.cancel') }}
           </Button>
           <ProButton variant="destructive" class="flex-1 h-10 sm:flex-none sm:h-9" :loading="savingDelete" @click="confirmDelete">
+            {{ $t('admin.delete_confirm_action') }}
+          </ProButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <!-- 批量清理未使用标签确认弹窗 -->
+    <Dialog v-model:open="cleanUnusedDialogOpen">
+      <DialogContent class="rounded-xl max-w-[calc(100vw-2rem)] sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{{ $t('admin.tags_clean_unused_title') }}</DialogTitle>
+          <DialogDescription>
+            {{ $t('admin.tags_clean_unused_desc', { count: unusedCount }) }}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter class="flex flex-row gap-2 sm:justify-end">
+          <Button variant="outline" class="flex-1 h-10 sm:flex-none sm:h-9" :disabled="cleaningUnused" @click="cleanUnusedDialogOpen = false">
+            {{ $t('edit_photo.cancel') }}
+          </Button>
+          <ProButton variant="destructive" class="flex-1 h-10 sm:flex-none sm:h-9" :loading="cleaningUnused" @click="confirmCleanUnused">
             {{ $t('admin.delete_confirm_action') }}
           </ProButton>
         </DialogFooter>

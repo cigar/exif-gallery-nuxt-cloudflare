@@ -321,6 +321,10 @@ admin:
   tags_sort_count: By Count
   tags_sort_name: By Name
   tags_stats_summary: '{total} tags • {usages} total assignments'
+  tags_clean_unused: Clean Unused ({count})
+  tags_clean_unused_title: Delete all unused tags?
+  tags_clean_unused_desc: Permanently delete {count} tags that are not linked to any photo. No photos will be affected.
+  tags_clean_unused_success: Deleted {count} unused tags
   config_title: Configuration & Status
   config_desc: Inspect library statistics, AI fallback chain, and clear gallery cache
   config_load_failed: Failed to load system status
