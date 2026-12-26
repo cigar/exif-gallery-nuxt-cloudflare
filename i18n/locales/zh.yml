@@ -316,6 +316,11 @@ admin:
   tag_delete_confirm_title: 确认删除标签？
   tag_delete_confirm_desc: 将从 {count} 张照片中移除标签「{name}」，不会删除照片本身。
   tag_delete_success: 标签已删除
+  tags_filter_all: 全部
+  tags_filter_unused: 未使用
+  tags_sort_count: 按照片数
+  tags_sort_name: 按名称
+  tags_stats_summary: 共 {total} 个标签 • 累计标记 {usages} 次
   config_title: 系统配置与状态
   config_desc: 查看图库统计、AI 服务链路状态并一键清理边缘缓存
   config_load_failed: 加载系统状态失败

@@ -565,11 +565,11 @@ function resetFilters() {
 
 <template>
   <div
-    class="mx-auto p-3 flex flex-col gap-3 max-w-7xl sm:p-4 sm:gap-4"
+    class="mx-auto p-3 flex flex-col gap-3 max-w-7xl w-full sm:p-4 sm:gap-4"
     :class="{ 'pb-32 sm:pb-4': batchMode }"
   >
     <!-- 紧凑管理顶部工具栏 -->
-    <div class="p-3 border rounded-lg bg-card flex flex-col gap-3">
+    <div class="p-3.5 border rounded-xl bg-card flex flex-col gap-3 sm:p-4">
       <div class="flex flex-col gap-2 justify-between sm:flex-row sm:flex-wrap sm:items-center">
         <!-- 搜索框 -->
         <div class="w-full relative sm:flex-1 sm:max-w-md sm:min-w-52">
@@ -772,7 +772,7 @@ function resetFilters() {
     </div>
 
     <!-- 列表视图（桌面端紧凑单行，移动端上下两段不挤占标题） -->
-    <div v-if="photos.length && viewMode === 'list'" class="border rounded-lg bg-card overflow-hidden divide-y">
+    <div v-if="photos.length && viewMode === 'list'" class="border rounded-xl bg-card overflow-hidden divide-y">
       <div
         v-for="photo in photos"
         :key="photo.id"
@@ -1041,7 +1041,7 @@ function resetFilters() {
 
     <!-- 批量加入相册弹窗 -->
     <Dialog v-model:open="batchAlbumDialogOpen">
-      <DialogContent class="sm:max-w-md">
+      <DialogContent class="rounded-xl max-w-[calc(100vw-2rem)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{{ $t('admin.batch_add_album') }}</DialogTitle>
           <DialogDescription>
@@ -1050,7 +1050,7 @@ function resetFilters() {
         </DialogHeader>
         <div class="py-2">
           <Select v-if="availableAlbums.length > 0" v-model="selectedAlbumSlug">
-            <SelectTrigger>
+            <SelectTrigger class="h-9">
               <SelectValue :placeholder="$t('admin.select_album_placeholder')" />
             </SelectTrigger>
             <SelectContent>
@@ -1063,11 +1063,12 @@ function resetFilters() {
             {{ $t('admin.no_albums_available') }}
           </p>
         </div>
-        <DialogFooter class="gap-2">
-          <Button variant="outline" :disabled="batchActionLoading" @click="batchAlbumDialogOpen = false">
+        <DialogFooter class="flex flex-row gap-2 sm:justify-end">
+          <Button variant="outline" class="flex-1 h-10 sm:flex-none sm:h-9" :disabled="batchActionLoading" @click="batchAlbumDialogOpen = false">
             {{ $t('edit_photo.cancel') }}
           </Button>
           <ProButton
+            class="flex-1 h-10 sm:flex-none sm:h-9"
             :loading="batchActionLoading"
             :disabled="!selectedAlbumSlug || availableAlbums.length === 0"
             @click="confirmBatchAddAlbum"
@@ -1086,7 +1087,7 @@ function resetFilters() {
 
     <!-- 删除二次确认弹窗 -->
     <Dialog v-model:open="deleteConfirmOpen">
-      <DialogContent class="sm:max-w-md">
+      <DialogContent class="rounded-xl max-w-[calc(100vw-2rem)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{{ $t('admin.delete_confirm_title') }}</DialogTitle>
           <DialogDescription>
@@ -1097,11 +1098,11 @@ function resetFilters() {
             }}
           </DialogDescription>
         </DialogHeader>
-        <DialogFooter class="gap-2">
-          <Button variant="outline" :disabled="isBatchDeleting" @click="deleteConfirmOpen = false">
+        <DialogFooter class="flex flex-row gap-2 sm:justify-end">
+          <Button variant="outline" class="flex-1 h-10 sm:flex-none sm:h-9" :disabled="isBatchDeleting" @click="deleteConfirmOpen = false">
             {{ $t('edit_photo.cancel') }}
           </Button>
-          <ProButton variant="destructive" :loading="isBatchDeleting" @click="confirmDelete">
+          <ProButton variant="destructive" class="flex-1 h-10 sm:flex-none sm:h-9" :loading="isBatchDeleting" @click="confirmDelete">
             {{ $t('admin.delete_confirm_action') }}
           </ProButton>
         </DialogFooter>
@@ -1110,7 +1111,7 @@ function resetFilters() {
 
     <!-- 批量添加标签弹窗 -->
     <Dialog v-model:open="batchTagDialogOpen">
-      <DialogContent class="sm:max-w-md">
+      <DialogContent class="rounded-xl max-w-[calc(100vw-2rem)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{{ $t('admin.batch_add_tags') }}</DialogTitle>
           <DialogDescription>
@@ -1121,14 +1122,16 @@ function resetFilters() {
           <Input
             v-model="batchTagInput"
             :placeholder="$t('admin.batch_add_tags_placeholder')"
+            class="h-9"
             @keydown.enter="confirmBatchAddTags"
           />
         </div>
-        <DialogFooter class="gap-2">
-          <Button variant="outline" :disabled="batchActionLoading" @click="batchTagDialogOpen = false">
+        <DialogFooter class="flex flex-row gap-2 sm:justify-end">
+          <Button variant="outline" class="flex-1 h-10 sm:flex-none sm:h-9" :disabled="batchActionLoading" @click="batchTagDialogOpen = false">
             {{ $t('edit_photo.cancel') }}
           </Button>
           <ProButton
+            class="flex-1 h-10 sm:flex-none sm:h-9"
             :loading="batchActionLoading"
             :disabled="!batchTagInput.trim()"
             @click="confirmBatchAddTags"

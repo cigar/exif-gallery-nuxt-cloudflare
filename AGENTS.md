@@ -154,6 +154,27 @@ When modifying schema:
 - **i18n**: Use `$t('key')` in templates, translation files in `i18n/locales/` (en.yml, zh.yml)
 - **Type Safety**: Runtime validation with Zod, compile-time with TypeScript strict mode
 
+## UI & Responsive Design System Principles
+
+All admin and content pages MUST follow these unified layout, spacing, and interaction tokens (8pt rhythm):
+
+- **Page Shell**:
+  - Layout wrappers (`admin.vue`, `home.vue`) enforce `w-full max-w-full overflow-x-clip` so no child can cause mobile viewport zoom-out while preserving `position: sticky`.
+  - All admin pages use `mx-auto w-full max-w-7xl p-3 sm:p-4 flex flex-col gap-3 sm:gap-4`.
+- **Surfaces & Spacing**:
+  - Top-level cards and panels use `rounded-xl border bg-card` with inner padding `p-3.5 sm:p-4`.
+  - List rows inside cards use `px-3.5 py-3 sm:px-4`.
+  - Nested controls/sub-rows use `rounded-lg`.
+- **Two-Row Admin Header Pattern**:
+  - Row 1: Page title + concise stats subtitle on left; refresh & primary action buttons on right.
+  - Row 2 (when searchable/filterable): Full-width `h-9` search input with clear `×` button (`sm:max-w-md`) + horizontally scrollable filter/sort pills on mobile (`flex-nowrap overflow-x-auto sm:flex-wrap`).
+- **Touch Targets & Controls**:
+  - Standard inputs/selects: `h-9`.
+  - Mobile interactive buttons: minimum `h-9` (`h-10` in dialog footers), desktop `sm:h-8` / `sm:h-9`, with `touch-manipulation`.
+- **Dialogs**:
+  - Light confirmation / single-input dialogs: `rounded-xl max-w-[calc(100vw-2rem)] sm:max-w-md`, footer buttons side-by-side equal-width on mobile (`flex-row gap-2`, buttons `flex-1 h-10 sm:flex-none sm:h-9`).
+  - Heavy editing / multi-step dialogs: full-screen mobile sheet (`h-[100dvh] w-screen rounded-none max-w-none sm:rounded-lg`) with sticky footer safe-area padding (`pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3`).
+
 ## Environment Variables
 
 Required:

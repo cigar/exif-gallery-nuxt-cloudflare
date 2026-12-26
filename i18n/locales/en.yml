@@ -316,6 +316,11 @@ admin:
   tag_delete_confirm_title: Delete tag?
   tag_delete_confirm_desc: Remove tag "{name}" from {count} photos. Photos themselves will not be deleted.
   tag_delete_success: Tag deleted
+  tags_filter_all: All
+  tags_filter_unused: Unused
+  tags_sort_count: By Count
+  tags_sort_name: By Name
+  tags_stats_summary: '{total} tags • {usages} total assignments'
   config_title: Configuration & Status
   config_desc: Inspect library statistics, AI fallback chain, and clear gallery cache
   config_load_failed: Failed to load system status

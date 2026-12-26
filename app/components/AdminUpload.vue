@@ -443,7 +443,7 @@ function closeFile(id: number) {
 
 <template>
   <div
-    class="mx-auto p-3 flex flex-col gap-4 max-w-7xl w-full sm:p-4"
+    class="mx-auto p-3 flex flex-col gap-3 max-w-7xl w-full sm:p-4 sm:gap-4"
     :class="{ 'pb-36 sm:pb-8': files.length > 0 }"
   >
     <!-- 隐藏的原生文件选择器 -->
@@ -457,7 +457,7 @@ function closeFile(id: number) {
     >
 
     <!-- 顶部工作台标题 + 快捷预设（目标相册 / 批量标签 / 高级压缩与 AI 设置折叠） -->
-    <div class="p-3 border rounded-xl bg-card flex flex-col gap-3 sm:p-4">
+    <div class="p-3.5 border rounded-xl bg-card flex flex-col gap-3 sm:p-4">
       <div class="flex flex-wrap gap-2 items-start justify-between">
         <div class="min-w-0">
           <h1 class="text-lg font-semibold">

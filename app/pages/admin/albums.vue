@@ -558,9 +558,9 @@ function getThumb(photo: IPhoto): string {
 </script>
 
 <template>
-  <div class="mx-auto p-3 flex flex-col gap-4 max-w-7xl sm:p-4">
+  <div class="mx-auto p-3 flex flex-col gap-3 max-w-7xl w-full sm:p-4 sm:gap-4">
     <!-- 顶部管理聚合工具栏 -->
-    <div class="p-3 border rounded-lg bg-card flex flex-col gap-3 sm:p-4">
+    <div class="p-3.5 border rounded-xl bg-card flex flex-col gap-3 sm:p-4">
       <div class="flex flex-wrap gap-3 items-center justify-between">
         <div class="min-w-0">
           <h1 class="text-lg font-semibold">
